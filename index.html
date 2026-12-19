@@ -570,12 +570,18 @@
                     }
                     try {
                         window.pendingCloudPayload = null;
+                        window.isSavingToCloud = true;
                         await setDoc(getStateDocRef(auth.currentUser.uid), {
                             ...payload,
                             updatedAt: Date.now()
                         });
                     } catch (err) {
                         console.error('Cloud save error:', err);
+                        if (typeof window.showToast === 'function') {
+                            window.showToast('Cloud save failed — check Firebase rules');
+                        }
+                    } finally {
+                        window.isSavingToCloud = false;
                     }
                 };
 
@@ -621,11 +627,17 @@
                         unsubState = onSnapshot(
                             getStateDocRef(user.uid),
                             (snap) => {
+                                if (window.isSavingToCloud || window.pendingCloudPayload) return;
                                 if (snap.exists() && typeof window.applyRemoteState === 'function') {
                                     window.applyRemoteState(snap.data());
                                 }
                             },
-                            (err) => console.error('Cloud sync listener error:', err)
+                            (err) => {
+                                console.error('Cloud sync listener error:', err);
+                                if (typeof window.showToast === 'function') {
+                                    window.showToast('Cloud sync error — check connection');
+                                }
+                            }
                         );
                     }
                 });
