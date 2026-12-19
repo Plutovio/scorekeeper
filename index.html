@@ -1,1987 +1,1267 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en" data-theme="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Crease — Cricket Scorekeeper</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Crease — Cricket Scorekeeper</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Crease">
+<meta name="theme-color" content="#0d1712" id="themeColorMeta">
+<script>
+  // Apply saved theme before first paint
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('crease_theme'); } catch (e) {}
+    if (!t) t = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', t);
+    var m = document.getElementById('themeColorMeta');
+    if (m) m.setAttribute('content', t === 'dark' ? '#0d1712' : '#eef1ea');
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --display: 'Bricolage Grotesque', 'Arial Narrow', system-ui, sans-serif;
+    --body: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --r-lg: 22px; --r-md: 14px; --r-sm: 10px;
+  }
+  [data-theme="dark"] {
+    --bg: #0d1712; --surface: #15241b; --surface2: #1c2e23; --line: #2a4033;
+    --text: #eaf1e6; --mute: #8fa596; --on-accent: #08130c;
+    --grass: #5bc27a; --four: #6cb8f2; --six: #f2c057; --wkt: #e5503f; --extra: #e89b4b;
+    --shadow: 0 1px 0 rgba(255,255,255,.03) inset;
+  }
+  [data-theme="light"] {
+    --bg: #eef1ea; --surface: #ffffff; --surface2: #e4e9df; --line: #ccd5c6;
+    --text: #14241a; --mute: #5c7062; --on-accent: #ffffff;
+    --grass: #1f7a3e; --four: #1b6fb8; --six: #a86d08; --wkt: #c93a2b; --extra: #b0600f;
+    --shadow: 0 1px 2px rgba(20,36,26,.06);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); color: var(--text); font-family: var(--body); -webkit-tap-highlight-color: transparent; }
+  body { min-height: 100dvh; overscroll-behavior-y: none; font-size: 15px; line-height: 1.4; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: 0; touch-action: manipulation; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--grass); outline-offset: 2px; }
+  .num { font-variant-numeric: tabular-nums; }
 
-    <!-- Mobile Web App Meta Tags for "Add to Home Screen" -->
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Crease">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="theme-color" content="#0b1120" id="themeColorMeta">
+  .app { max-width: 640px; margin: 0 auto; padding: max(12px, env(safe-area-inset-top)) 14px calc(84px + env(safe-area-inset-bottom)); }
 
-    <!-- Fonts, Tailwind CSS & D3.js -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://d3js.org/d3.v7.min.js"></script>
+  /* Header */
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0 14px; }
+  .brand { display: flex; align-items: center; gap: 9px; font-family: var(--display); font-weight: 800; font-size: 24px; letter-spacing: -.02em; }
+  .brand svg { width: 26px; height: 26px; color: var(--grass); }
+  .top-actions { display: flex; gap: 8px; align-items: center; }
+  .pill { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 13px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; font-weight: 600; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mute); flex: none; }
+  .dot.synced { background: var(--grass); } .dot.syncing { background: var(--six); } .dot.error { background: var(--wkt); } .dot.signedout { background: var(--six); }
+  .icon-btn { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line); }
+  .icon-btn svg { width: 17px; height: 17px; }
 
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
-                }
-            }
-        };
-    </script>
+  /* Tabs (bottom) */
+  .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  .nav-in { max-width: 640px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 10px; gap: 4px; }
+  .nav button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0 6px; border-radius: 12px; color: var(--mute); font-size: 11.5px; font-weight: 600; }
+  .nav button svg { width: 22px; height: 22px; }
+  .nav button.on { color: var(--grass); background: color-mix(in srgb, var(--grass) 12%, transparent); }
 
-    <style>
-        html, body {
-            font-family: 'Inter', system-ui, sans-serif;
-            min-height: 100dvh;
-            -webkit-tap-highlight-color: transparent;
-            overscroll-behavior-y: none;
-        }
-        button, a, input, select {
-            touch-action: manipulation;
-        }
-        .safe-top {
-            padding-top: max(0.75rem, env(safe-area-inset-top));
-        }
-        .safe-bottom {
-            padding-bottom: max(1rem, env(safe-area-inset-bottom));
-        }
-        .no-scrollbar::-webkit-scrollbar {
-            display: none;
-        }
-        .no-scrollbar {
-            -ms-overflow-style: none;
-            scrollbar-width: none;
-        }
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(4px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-        .fade-in {
-            animation: fadeIn 0.2s ease-out;
-        }
-    </style>
+  .panel { display: grid; gap: 12px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px; box-shadow: var(--shadow); }
+  .card h3 { font-family: var(--display); font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+  .sub { color: var(--mute); font-size: 13px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+  .btn { height: 42px; padding: 0 16px; border-radius: 12px; font-weight: 650; font-size: 14px; background: var(--surface2); border: 1px solid var(--line); }
+  .btn.primary { background: var(--grass); color: var(--on-accent); border-color: transparent; }
+  .btn.danger { color: var(--wkt); background: color-mix(in srgb, var(--wkt) 11%, transparent); border-color: transparent; }
+  .btn.block { width: 100%; }
+  .btn.sm { height: 34px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+
+  /* Match bar */
+  .matchbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .matchbar h2 { font-family: var(--display); font-size: 20px; font-weight: 700; letter-spacing: -.015em; }
+  .fmt { color: var(--mute); font-size: 13px; font-weight: 600; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; }
+
+  /* Scoreboard — the memorable piece: pitch markings behind the score */
+  .board { position: relative; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 18px 18px 16px; }
+  .board-art { position: absolute; right: -6px; bottom: -4px; width: 190px; color: var(--text); opacity: .11; pointer-events: none; }
+  .board > *:not(.board-art) { position: relative; }
+  .board .row.top2 { margin-bottom: 4px; }
+  .tag { font-size: 12.5px; font-weight: 700; color: var(--grass); }
+  .fh { font-size: 12px; font-weight: 800; color: var(--on-accent); background: var(--extra); padding: 3px 9px; border-radius: 99px; }
+  .batname { font-family: var(--display); font-weight: 700; font-size: 22px; letter-spacing: -.01em; }
+  .bowl { color: var(--mute); font-size: 13px; }
+  .score { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 10px; }
+  .score .big { font-family: var(--display); font-weight: 800; font-size: 76px; line-height: .95; letter-spacing: -.04em; }
+  .score .ov { font-family: var(--display); font-size: 22px; font-weight: 600; color: var(--mute); }
+  .stats-line { display: flex; gap: 22px; font-size: 13px; color: var(--mute); }
+  .stats-line b { color: var(--text); font-weight: 700; margin-left: 4px; }
+  .chase { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+  .chase-t { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 600; }
+  .chase-t b { color: var(--grass); }
+  .bar { height: 6px; border-radius: 9px; background: var(--surface2); margin-top: 9px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--grass); border-radius: 9px; transition: width .25s ease; }
+  .strip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .strip span { background: var(--surface2); border-radius: 8px; padding: 4px 9px; font-size: 12px; }
+
+  /* Balls */
+  .balls { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+  .ball { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: var(--surface2); border: 1.5px solid transparent; flex: none; }
+  .ball.empty { background: transparent; border: 1.5px dashed var(--line); }
+  .ball.w { background: var(--wkt); color: #fff; }
+  .ball.f { background: color-mix(in srgb, var(--four) 22%, transparent); color: var(--four); border-color: var(--four); }
+  .ball.s { background: var(--six); color: #1a1403; }
+  .ball.x { background: color-mix(in srgb, var(--extra) 18%, transparent); color: var(--extra); border-color: var(--extra); font-size: 10.5px; }
+  .ball.b { border-color: var(--mute); }
+
+  /* Scoring pad */
+  .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .chip { height: 40px; border-radius: 12px; border: 1.5px solid var(--line); font-weight: 650; font-size: 13.5px; color: var(--mute); }
+  .chip.on { border-color: var(--extra); color: var(--extra); background: color-mix(in srgb, var(--extra) 14%, transparent); }
+  .hint { font-size: 12.5px; color: var(--extra); font-weight: 600; }
+  .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; }
+  .key { height: 62px; border-radius: 16px; font-family: var(--display); font-weight: 700; font-size: 26px; background: var(--surface2); border: 1px solid var(--line); transition: transform .08s ease; }
+  .key:active { transform: scale(.94); }
+  .key.four { color: var(--four); border-color: color-mix(in srgb, var(--four) 55%, var(--line)); }
+  .key.six { color: var(--six); border-color: color-mix(in srgb, var(--six) 55%, var(--line)); }
+  .key.wkt { background: var(--wkt); color: #fff; border-color: transparent; font-size: 17px; font-family: var(--body); font-weight: 800; }
+  .foot2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+
+  .done { text-align: center; display: grid; gap: 10px; padding: 24px 16px; }
+  .done .res { font-family: var(--display); font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+  .done .acts { display: flex; gap: 8px; justify-content: center; }
+
+  /* Overs */
+  .ov-row { display: grid; grid-template-columns: 54px 1fr auto; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+  .ov-row .ol { font-size: 13px; color: var(--mute); font-weight: 600; }
+  .ov-row .balls { justify-content: flex-start; gap: 5px; }
+  .ov-row .ball { width: 28px; height: 28px; font-size: 11px; }
+  .ov-tot { font-weight: 700; font-size: 14px; }
+
+  /* Stats */
+  .selects { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
+  select, input[type=text], input[type=number], input[type=email], input[type=password] { width: 100%; height: 42px; padding: 0 12px; border-radius: 12px; background: var(--surface2); border: 1px solid var(--line); }
+  .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 14px; }
+  .kpi .v { font-family: var(--display); font-weight: 800; font-size: 28px; letter-spacing: -.02em; }
+  .kpi .l { font-size: 12.5px; color: var(--mute); }
+  .pa { color: var(--grass); } .pb { color: var(--four); }
+  .split { display: flex; height: 12px; border-radius: 9px; overflow: hidden; background: var(--surface2); margin-top: 10px; gap: 2px; }
+  .split i { display: block; background: var(--grass); } .split i.b { background: var(--four); } .split i.t { background: var(--mute); opacity: .5; }
+  .legend { display: flex; gap: 14px; font-size: 12.5px; font-weight: 600; margin-top: 8px; }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+  .chart svg { width: 100%; height: auto; display: block; }
+  .form { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .form span { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: var(--surface2); color: var(--mute); }
+  .form span.W { background: color-mix(in srgb, var(--grass) 20%, transparent); color: var(--grass); }
+  .form span.L { background: color-mix(in srgb, var(--wkt) 18%, transparent); color: var(--wkt); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: right; font-weight: 700; padding: 6px 0 8px; font-size: 13px; } th:first-child { text-align: left; }
+  td { text-align: right; padding: 9px 0; border-top: 1px solid var(--line); font-weight: 700; } td:first-child { text-align: left; color: var(--mute); font-weight: 500; }
+  .tri3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; text-align: center; }
+  .tri3 div { background: var(--surface2); border-radius: 10px; padding: 7px 0; font-weight: 800; }
+  .tri3 small { display: block; font-size: 11px; color: var(--mute); font-weight: 500; }
+
+  /* History */
+  .series { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; text-align: center; gap: 8px; }
+  .series .n { font-weight: 700; font-size: 14px; }
+  .series .w { font-family: var(--display); font-weight: 800; font-size: 52px; line-height: 1; letter-spacing: -.03em; }
+  .series .m { font-size: 12.5px; color: var(--mute); }
+  .list > * { border-top: 1px solid var(--line); } .list > *:first-child { border-top: 0; }
+  .item { display: flex; align-items: center; gap: 8px; padding: 11px 0; }
+  .item .main { flex: 1; min-width: 0; text-align: left; }
+  .item .t { font-weight: 700; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .s { font-size: 12.5px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tagsm { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--surface2); color: var(--mute); flex: none; }
+  .x-btn { width: 32px; height: 32px; border-radius: 9px; color: var(--mute); display: grid; place-items: center; flex: none; }
+  .x-btn:hover { color: var(--wkt); background: color-mix(in srgb, var(--wkt) 12%, transparent); }
+  .x-btn svg { width: 16px; height: 16px; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tools label.btn { display: inline-flex; align-items: center; }
+
+  /* Sheets */
+  .sheet-wrap { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; }
+  .sheet-wrap.top { z-index: 70; align-items: center; padding: 16px; }
+  .sheet { width: 100%; max-width: 480px; max-height: 92dvh; overflow-y: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 26px 26px 0 0; padding: 20px 18px calc(20px + env(safe-area-inset-bottom)); display: grid; gap: 14px; animation: rise .22s ease-out; }
+  .sheet-wrap.top .sheet { border-radius: 22px; max-width: 340px; }
+  @keyframes rise { from { transform: translateY(24px); opacity: .4; } to { transform: none; opacity: 1; } }
+  .sheet h2 { font-family: var(--display); font-size: 21px; font-weight: 800; letter-spacing: -.02em; }
+  .f { display: grid; gap: 5px; font-size: 13px; font-weight: 600; color: var(--mute); }
+  .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .seg button { height: 40px; border-radius: 12px; border: 1.5px solid var(--line); font-weight: 650; font-size: 13.5px; color: var(--mute); }
+  .seg button.on { border-color: var(--grass); color: var(--grass); background: color-mix(in srgb, var(--grass) 12%, transparent); }
+  .players-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+  .pchip { display: inline-flex; align-items: center; border-radius: 99px; background: var(--surface2); border: 1px solid var(--line); font-size: 13px; font-weight: 600; }
+  .pchip button { padding: 6px 6px 6px 12px; font-weight: 600; } .pchip button + button { padding: 6px 11px 6px 4px; color: var(--mute); font-size: 11px; }
+  .prow { background: var(--surface2); border-radius: 14px; padding: 10px 12px; display: grid; gap: 8px; }
+  .prow-h { display: flex; justify-content: space-between; font-size: 13px; color: var(--mute); } .prow-h b { color: var(--text); }
+  .prow-f { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .prow-f label { font-size: 11.5px; color: var(--mute); display: grid; gap: 3px; }
+  .prow-f input { height: 38px; background: var(--surface); }
+  .check { display: flex; align-items: center; justify-content: space-between; background: var(--surface2); border-radius: 12px; padding: 0 14px; height: 42px; font-size: 14px; font-weight: 600; }
+  .check input { width: 20px; height: 20px; accent-color: var(--grass); }
+  .err { color: var(--wkt); font-size: 13px; font-weight: 600; }
+  .note { background: color-mix(in srgb, var(--six) 14%, transparent); color: var(--text); border-radius: 12px; padding: 10px 12px; font-size: 13px; }
+  .note code { font-size: 12px; background: var(--surface2); padding: 1px 5px; border-radius: 5px; }
+
+  .toast { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 80; background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 13px; font-weight: 650; max-width: 90vw; text-align: center; }
+  .empty { text-align: center; color: var(--mute); font-size: 13.5px; padding: 18px 0; }
+
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
 </head>
-<body class="bg-slate-50 text-slate-900 dark:bg-[#0b1120] dark:text-slate-100 antialiased transition-colors duration-200">
-    <!-- App Container -->
-    <div class="max-w-2xl mx-auto min-h-[100dvh] flex flex-col px-3 sm:px-4 safe-top safe-bottom">
-
-        <!-- Header -->
-        <header class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/80 dark:border-slate-800/80">
-            <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-sm">
-                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M14.5 17.5L3 6V3h3l11.5 11.5"/>
-                        <path d="M13 19l6-6"/>
-                        <path d="M16 16l4 4"/>
-                        <path d="M19 21l2-2"/>
-                        <circle cx="18" cy="6" r="2.2"/>
-                    </svg>
-                </div>
-                <div class="min-w-0">
-                    <h1 class="text-base font-bold tracking-tight leading-tight truncate">Crease</h1>
-                    <button id="headerFormatBtn" onclick="openEditOversModal()" class="text-xs text-slate-500 dark:text-slate-400 hover:text-emerald-500 dark:hover:text-emerald-400 flex items-center gap-1 transition-colors">
-                        <span id="headerMetaText">2 Overs • 2 Wkts</span>
-                        <svg class="w-3 h-3 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                    </button>
-                </div>
-            </div>
-
-            <div class="flex items-center gap-1.5 shrink-0">
-                <!-- Auth / Account Button -->
-                <button id="authBtn" onclick="openAuthModal()" class="px-2.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center gap-1.5">
-                    <span id="authStatusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
-                    <span id="authBtnLabel">Sign In</span>
-                </button>
-                <!-- New Match Button -->
-                <button onclick="openNewMatchModal()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-600 text-white transition-colors">
-                    + New
-                </button>
-                <!-- Theme Toggle -->
-                <button onclick="toggleTheme()" aria-label="Toggle theme" class="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <svg id="sunIcon" class="w-4 h-4 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-                    <svg id="moonIcon" class="w-4 h-4 block dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-                </button>
-            </div>
-        </header>
-
-        <!-- Navigation Tabs -->
-        <nav class="grid grid-cols-4 gap-1 p-1 my-3 rounded-2xl bg-slate-200/70 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
-            <button data-tab="live" onclick="switchTab('live')" class="tab-btn py-2 rounded-xl text-xs font-semibold transition-all">Live</button>
-            <button data-tab="overs" onclick="switchTab('overs')" class="tab-btn py-2 rounded-xl text-xs font-semibold transition-all">Overs</button>
-            <button data-tab="stats" onclick="switchTab('stats')" class="tab-btn py-2 rounded-xl text-xs font-semibold transition-all">Stats</button>
-            <button data-tab="history" onclick="switchTab('history')" class="tab-btn py-2 rounded-xl text-xs font-semibold transition-all">History</button>
-        </nav>
-
-        <!-- Main Content Area -->
-        <main class="flex-1 space-y-3 pb-4">
-
-            <!-- ==================== LIVE TAB ==================== -->
-            <section id="tab-live" class="tab-panel space-y-3 fade-in">
-                <!-- Live Scoreboard Card -->
-                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3">
-                    <div class="flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2 min-w-0">
-                            <span id="inningsBadge" class="px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">1st Inn</span>
-                            <span id="battingTeamName" class="text-sm font-bold truncate">Anant</span>
-                            <span class="text-xs text-slate-400">vs</span>
-                            <span id="bowlingTeamName" class="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">Dedu</span>
-                        </div>
-                        <span id="freeHitBadge" class="hidden px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-600 dark:text-amber-400">Free Hit</span>
-                    </div>
-
-                    <div class="flex items-baseline justify-between gap-3">
-                        <div class="flex items-baseline gap-2">
-                            <span id="scoreDisplay" class="text-5xl sm:text-6xl font-extrabold tracking-tight tabular-nums">0/0</span>
-                            <button onclick="openEditOversModal()" class="text-base sm:text-lg font-semibold text-slate-500 dark:text-slate-400 hover:text-emerald-500 transition-colors tabular-nums">
-                                (<span id="oversDisplay">0.0</span><span id="maxOversInline">/2</span>)
-                            </button>
-                        </div>
-                        <div class="text-right text-xs text-slate-500 dark:text-slate-400 space-y-0.5">
-                            <div>CRR <span id="crrDisplay" class="font-bold text-slate-800 dark:text-slate-200 tabular-nums">0.00</span></div>
-                            <div>Ext <span id="extrasDisplay" class="font-bold text-slate-800 dark:text-slate-200 tabular-nums">0</span></div>
-                        </div>
-                    </div>
-
-                    <!-- Match Situation / Chase / Lead Banner -->
-                    <div id="situationBanner" class="hidden rounded-xl bg-slate-100 dark:bg-slate-800/70 px-3 py-2 text-xs font-medium flex items-center justify-between gap-2">
-                        <span id="situationText" class="text-slate-700 dark:text-slate-200"></span>
-                        <span id="rrrDisplay" class="text-emerald-600 dark:text-emerald-400 font-bold tabular-nums shrink-0"></span>
-                    </div>
-
-                    <!-- Test Match Previous Innings Strip -->
-                    <div id="testInningsStrip" class="hidden flex flex-wrap gap-1.5 pt-1 border-t border-slate-100 dark:border-slate-800/70"></div>
-                </div>
-
-                <!-- This Over Tracker -->
-                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between gap-3">
-                    <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0">This Over</span>
-                    <div id="thisOverBalls" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar justify-end flex-1">
-                        <span class="text-xs text-slate-400">No balls yet</span>
-                    </div>
-                </div>
-
-                <!-- Scoring Pad -->
-                <div id="scoringPad" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 space-y-2.5">
-                    <!-- Runs Row -->
-                    <div class="grid grid-cols-4 gap-2">
-                        <button onclick="recordBall({runs:0, type:'run'})" class="h-14 rounded-xl font-bold text-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition">0</button>
-                        <button onclick="recordBall({runs:1, type:'run'})" class="h-14 rounded-xl font-bold text-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition">1</button>
-                        <button onclick="recordBall({runs:2, type:'run'})" class="h-14 rounded-xl font-bold text-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition">2</button>
-                        <button onclick="recordBall({runs:3, type:'run'})" class="h-14 rounded-xl font-bold text-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition">3</button>
-                    </div>
-                    <div class="grid grid-cols-4 gap-2">
-                        <button onclick="recordBall({runs:4, type:'run'})" class="h-14 rounded-xl font-bold text-lg bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30 hover:bg-sky-500/25 active:scale-95 transition">4</button>
-                        <button onclick="recordBall({runs:5, type:'run'})" class="h-14 rounded-xl font-bold text-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition">5</button>
-                        <button onclick="recordBall({runs:6, type:'run'})" class="h-14 rounded-xl font-bold text-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25 active:scale-95 transition">6</button>
-                        <button onclick="recordBall({runs:0, type:'wicket'})" class="h-14 rounded-xl font-bold text-sm bg-rose-500 hover:bg-rose-600 text-white active:scale-95 transition">WKT</button>
-                    </div>
-                    <!-- Extras Row -->
-                    <div class="grid grid-cols-3 gap-2">
-                        <button onclick="recordBall({runs:1, type:'wide'})" class="h-11 rounded-xl font-semibold text-xs bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 active:scale-95 transition">Wide (+1)</button>
-                        <button onclick="recordBall({runs:1, type:'noball'})" class="h-11 rounded-xl font-semibold text-xs bg-orange-500/15 text-orange-700 dark:text-orange-300 border border-orange-500/30 hover:bg-orange-500/25 active:scale-95 transition">No Ball (+1)</button>
-                        <button onclick="recordBall({runs:1, type:'bye'})" class="h-11 rounded-xl font-semibold text-xs bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition">Bye / LB (+1)</button>
-                    </div>
-                    <!-- Controls Row -->
-                    <div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
-                        <button onclick="undoLastBall()" class="h-10 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/70 hover:bg-slate-200 dark:hover:bg-slate-800 active:scale-95 transition">
-                            Undo Ball
-                        </button>
-                        <button onclick="confirmEndInnings()" class="h-10 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/70 hover:bg-slate-200 dark:hover:bg-slate-800 active:scale-95 transition">
-                            <span id="declareBtnLabel">End Innings</span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Match Completed Banner (shown when match ends) -->
-                <div id="matchFinishedCard" class="hidden rounded-2xl bg-emerald-500/10 border border-emerald-500/30 p-5 text-center space-y-3">
-                    <div class="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Match Complete</div>
-                    <div id="matchFinishedResult" class="text-lg font-extrabold"></div>
-                    <div class="flex items-center justify-center gap-2 pt-1">
-                        <button onclick="undoLastBall()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">Undo</button>
-                        <button onclick="openNewMatchModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-600 text-white">Start New Match</button>
-                    </div>
-                </div>
-            </section>
-
-            <!-- ==================== OVERS TAB ==================== -->
-            <section id="tab-overs" class="tab-panel hidden space-y-3 fade-in">
-                <div id="oversBreakdownContainer" class="space-y-3"></div>
-            </section>
-
-            <!-- ==================== STATS TAB ==================== -->
-            <section id="tab-stats" class="tab-panel hidden space-y-3 fade-in">
-                <!-- Player Selectors -->
-                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 flex items-center gap-2">
-                    <select id="statsP1Select" onchange="renderStatsTab()" class="flex-1 rounded-xl bg-slate-100 dark:bg-slate-800 border-0 px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
-                    <span class="text-xs font-bold text-slate-400">vs</span>
-                    <select id="statsP2Select" onchange="renderStatsTab()" class="flex-1 rounded-xl bg-slate-100 dark:bg-slate-800 border-0 px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
-                </div>
-
-                <!-- KPI Summary -->
-                <div id="statsKpiGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
-
-                <!-- Cumulative Wins Chart -->
-                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
-                    <div class="flex items-center justify-between">
-                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Cumulative Wins</h3>
-                        <div id="cumLegend" class="flex items-center gap-3 text-[11px] font-semibold"></div>
-                    </div>
-                    <div id="chartCumulative" class="w-full h-52"></div>
-                </div>
-
-                <!-- Runs Per Match Chart -->
-                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
-                    <div class="flex items-center justify-between">
-                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Runs Per Match (Last 15)</h3>
-                    </div>
-                    <div id="chartRuns" class="w-full h-52"></div>
-                </div>
-
-                <!-- Win Share & Victory Method -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
-                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Win Share</h3>
-                        <div id="chartDonut" class="w-full h-44 flex items-center justify-center"></div>
-                    </div>
-                    <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3">
-                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Victory Breakdown</h3>
-                        <div id="victoryBreakdown" class="space-y-2.5"></div>
-                    </div>
-                </div>
-
-                <!-- Career Comparison Table -->
-                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
-                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Career Comparison</h3>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-xs">
-                            <thead id="comparisonHead" class="text-slate-400 border-b border-slate-200 dark:border-slate-800"></thead>
-                            <tbody id="comparisonBody" class="divide-y divide-slate-100 dark:divide-slate-800/70"></tbody>
-                        </table>
-                    </div>
-                </div>
-            </section>
-
-            <!-- ==================== HISTORY TAB ==================== -->
-            <section id="tab-history" class="tab-panel hidden space-y-3 fade-in">
-                <!-- Actions Bar -->
-                <div class="flex flex-wrap items-center gap-1.5">
-                    <button onclick="openPastMatchModal()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-600 text-white transition-colors">+ Past Match</button>
-                    <button onclick="exportAllData()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">Export</button>
-                    <label class="px-3 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer">
-                        Import
-                        <input type="file" accept=".json,application/json" onchange="importAllData(event)" class="hidden">
-                    </label>
-                    <button onclick="confirmResetAllData()" class="ml-auto px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 transition-colors">Reset</button>
-                </div>
-
-                <!-- Head-to-Head Card -->
-                <div id="h2hCard" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4"></div>
-
-                <!-- Standings / Players -->
-                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-2.5">
-                    <div class="flex items-center justify-between">
-                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Standings</h3>
-                        <span id="playerCountLabel" class="text-[11px] text-slate-400"></span>
-                    </div>
-                    <div id="standingsList" class="divide-y divide-slate-100 dark:divide-slate-800/70"></div>
-                </div>
-
-                <!-- Previous Matches -->
-                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-2.5">
-                    <div class="flex items-center justify-between">
-                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Previous Matches</h3>
-                        <span id="matchCountLabel" class="text-[11px] text-slate-400"></span>
-                    </div>
-                    <div id="matchHistoryList" class="divide-y divide-slate-100 dark:divide-slate-800/70"></div>
-                </div>
-            </section>
-        </main>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 5v14M12 5v14M17 5v14"/><path d="M8.2 4.2h3.6M13.2 4.2h3.6" stroke-width="1.8"/></svg>
+      Crease
     </div>
+    <div class="top-actions">
+      <button class="pill" data-act="openSheet" data-arg="syncSheet" aria-label="Sync settings"><i class="dot" id="syncDot"></i><span id="syncLabel">Set up sync</span></button>
+      <button class="icon-btn" data-act="theme" aria-label="Switch theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>
+      </button>
+    </div>
+  </header>
 
-    <!-- ==================== MODALS ==================== -->
-
-    <!-- New Match Setup Modal -->
-    <div id="newMatchModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-        <div class="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4 max-h-[90dvh] overflow-y-auto safe-bottom">
-            <div class="flex items-center justify-between">
-                <h2 class="text-base font-bold">New Match</h2>
-                <button onclick="closeModal('newMatchModal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
-            </div>
-
-            <!-- Saved Players Chips -->
-            <div class="space-y-1.5">
-                <div class="flex items-center justify-between">
-                    <label class="text-xs font-semibold text-slate-500 dark:text-slate-400">Saved Players</label>
-                    <span class="text-[10px] text-slate-400">Tap to fill P1 / P2</span>
-                </div>
-                <div id="modalPlayersChips" class="flex flex-wrap gap-1.5"></div>
-                <div class="flex gap-1.5 pt-1">
-                    <input id="quickAddPlayerInput" type="text" placeholder="Add new player..." class="flex-1 rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                    <button onclick="addPlayerFromModal()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900 dark:bg-slate-700 text-white">Add</button>
-                </div>
-            </div>
-
-            <!-- Players -->
-            <div class="grid grid-cols-2 gap-2.5">
-                <div>
-                    <label class="text-xs font-semibold text-slate-500 dark:text-slate-400">Player 1 (Bats 1st)</label>
-                    <input id="setupP1" type="text" value="Anant" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                </div>
-                <div>
-                    <label class="text-xs font-semibold text-slate-500 dark:text-slate-400">Player 2</label>
-                    <input id="setupP2" type="text" value="Dedu" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                </div>
-            </div>
-
-            <!-- Format Toggle -->
-            <div class="space-y-1.5">
-                <label class="text-xs font-semibold text-slate-500 dark:text-slate-400">Format</label>
-                <div class="grid grid-cols-2 gap-2">
-                    <button id="fmtLimitedBtn" onclick="setSetupFormat(false)" class="py-2 rounded-xl text-xs font-semibold border transition-colors">Limited Overs</button>
-                    <button id="fmtTestBtn" onclick="setSetupFormat(true)" class="py-2 rounded-xl text-xs font-semibold border transition-colors">Test Match (4 Inn)</button>
-                </div>
-            </div>
-
-            <!-- Overs & Wickets -->
-            <div class="grid grid-cols-2 gap-2.5">
-                <div>
-                    <label class="text-xs font-semibold text-slate-500 dark:text-slate-400">Overs (0 = Unlimited)</label>
-                    <input id="setupOvers" type="number" min="0" max="500" value="2" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                </div>
-                <div>
-                    <label class="text-xs font-semibold text-slate-500 dark:text-slate-400">Wickets</label>
-                    <input id="setupWickets" type="number" min="1" max="10" value="2" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                </div>
-            </div>
-
-            <button onclick="startNewMatch()" class="w-full py-3 rounded-xl text-sm font-bold bg-emerald-500 hover:bg-emerald-600 text-white transition-colors">Start Match</button>
+  <main>
+    <!-- SCORE -->
+    <section id="tab-live" class="panel">
+      <div class="matchbar">
+        <div>
+          <h2 id="matchLine">Anant vs Dedu</h2>
+          <button class="fmt" id="fmtBtn" data-act="openOvers">2 overs · 2 wkts</button>
         </div>
-    </div>
+        <button class="btn sm primary" data-act="openNew">New match</button>
+      </div>
 
-    <!-- Edit Mid-Match Overs Modal -->
-    <div id="editOversModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="w-full max-w-xs rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4">
-            <div class="flex items-center justify-between">
-                <h2 class="text-base font-bold">Change Overs</h2>
-                <button onclick="closeModal('editOversModal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
-            </div>
-            <div>
-                <label class="text-xs text-slate-500 dark:text-slate-400">Max Overs (0 = Unlimited)</label>
-                <input id="editOversInput" type="number" min="0" max="500" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
-            </div>
-            <button onclick="applyMidMatchOvers()" class="w-full py-2.5 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-600 text-white">Save Overs</button>
+      <div class="board">
+        <svg class="board-art" viewBox="0 0 200 130" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+          <path d="M140 24v78M152 24v78M164 24v78"/><path d="M141 20h10M153 20h10" stroke-width="2.5"/>
+          <path d="M60 102h140M96 102v28" />
+        </svg>
+        <div class="row top2"><span class="tag" id="innLabel">1st innings</span><span class="fh" id="freeHit" hidden>Free hit</span></div>
+        <div class="batname" id="batName">Anant</div>
+        <div class="bowl" id="bowlName">Dedu bowling</div>
+        <div class="score num"><span class="big" id="scoreMain">0/0</span><span class="ov">(<span id="ovDone">0.0</span><span id="ovMax">/2</span>)</span></div>
+        <div class="stats-line num"><span>Run rate<b id="crr">0.00</b></span><span>Extras<b id="ext">0</b></span></div>
+        <div class="chase" id="chase" hidden>
+          <div class="chase-t num"><span id="chaseText"></span><b id="rrr"></b></div>
+          <div class="bar" id="chaseBarWrap"><i id="chaseBar" style="width:0%"></i></div>
         </div>
-    </div>
+        <div class="strip" id="testStrip" hidden></div>
+      </div>
 
-    <!-- Add Previous Match Modal (No Date, Has Total Overs) -->
-    <div id="pastMatchModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-        <div class="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3.5 max-h-[90dvh] overflow-y-auto safe-bottom">
-            <div class="flex items-center justify-between">
-                <h2 class="text-base font-bold">Add Previous Match</h2>
-                <button onclick="closeModal('pastMatchModal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2.5">
-                <div>
-                    <label class="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Overs</label>
-                    <input id="pastTotalOvers" type="number" min="0" max="500" placeholder="Blank = Unlimited" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                </div>
-                <div class="flex items-end">
-                    <label class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold cursor-pointer">
-                        <span>Test Match</span>
-                        <input id="pastIsTest" type="checkbox" class="accent-emerald-500 w-4 h-4">
-                    </label>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2.5">
-                <div>
-                    <label class="text-xs font-semibold text-slate-500 dark:text-slate-400">Player 1 (Bats 1st)</label>
-                    <input id="pastP1" type="text" placeholder="Anant" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                </div>
-                <div>
-                    <label class="text-xs font-semibold text-slate-500 dark:text-slate-400">Player 2</label>
-                    <input id="pastP2" type="text" placeholder="Dedu" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                </div>
-            </div>
-
-            <div class="grid grid-cols-3 gap-2">
-                <div>
-                    <label class="text-[11px] text-slate-500">P1 Runs</label>
-                    <input id="pastP1Runs" type="number" min="0" value="0" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-sm">
-                </div>
-                <div>
-                    <label class="text-[11px] text-slate-500">P1 Wkts</label>
-                    <input id="pastP1Wkts" type="number" min="0" value="0" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-sm">
-                </div>
-                <div>
-                    <label class="text-[11px] text-slate-500">P1 Overs</label>
-                    <input id="pastP1Overs" type="text" placeholder="2.0" value="2.0" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-sm">
-                </div>
-            </div>
-
-            <div class="grid grid-cols-3 gap-2">
-                <div>
-                    <label class="text-[11px] text-slate-500">P2 Runs</label>
-                    <input id="pastP2Runs" type="number" min="0" value="0" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-sm">
-                </div>
-                <div>
-                    <label class="text-[11px] text-slate-500">P2 Wkts</label>
-                    <input id="pastP2Wkts" type="number" min="0" value="0" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-sm">
-                </div>
-                <div>
-                    <label class="text-[11px] text-slate-500">P2 Overs</label>
-                    <input id="pastP2Overs" type="text" placeholder="2.0" value="2.0" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-sm">
-                </div>
-            </div>
-
-            <button onclick="savePastMatch()" class="w-full py-2.5 rounded-xl text-sm font-bold bg-emerald-500 hover:bg-emerald-600 text-white">Save Match</button>
+      <div class="card panel" id="pad" style="gap:12px">
+        <div class="row"><span class="sub" style="font-weight:600">This over</span><div class="balls" id="overBalls"></div></div>
+        <div class="chips" id="extraChips">
+          <button class="chip" data-act="extra" data-arg="wide">Wide</button>
+          <button class="chip" data-act="extra" data-arg="noball">No ball</button>
+          <button class="chip" data-act="extra" data-arg="bye">Bye / leg bye</button>
         </div>
-    </div>
-
-    <!-- View Match Details Modal -->
-    <div id="viewMatchModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-        <div class="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4 max-h-[90dvh] overflow-y-auto safe-bottom">
-            <div class="flex items-center justify-between">
-                <h2 id="viewMatchTitle" class="text-base font-bold">Match Details</h2>
-                <button onclick="closeModal('viewMatchModal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
-            </div>
-            <div id="viewMatchBody" class="space-y-3 text-sm"></div>
-            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <button id="viewMatchDeleteBtn" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/20">Delete Match</button>
-                <button onclick="closeModal('viewMatchModal')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Close</button>
-            </div>
+        <p class="hint" id="extraHint" hidden></p>
+        <div class="keys">
+          <button class="key" data-act="run" data-arg="0">0</button>
+          <button class="key" data-act="run" data-arg="1">1</button>
+          <button class="key" data-act="run" data-arg="2">2</button>
+          <button class="key" data-act="run" data-arg="3">3</button>
+          <button class="key four" data-act="run" data-arg="4">4</button>
+          <button class="key" data-act="run" data-arg="5">5</button>
+          <button class="key six" data-act="run" data-arg="6">6</button>
+          <button class="key wkt" data-act="wicket">Wicket</button>
         </div>
-    </div>
-
-    <!-- Auth / Cloud Sync Modal -->
-    <div id="authModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4">
-            <div class="flex items-center justify-between">
-                <h2 class="text-base font-bold">Account & Cloud Sync</h2>
-                <button onclick="closeModal('authModal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
-            </div>
-
-            <!-- Signed-out View -->
-            <div id="authSignedOutView" class="space-y-3">
-                <p id="authConfigHint" class="hidden text-xs rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 p-2.5 leading-relaxed">
-                    Cloud sync is in offline mode until you paste your Firebase Web App config into <code>GITHUB_PAGES_FIREBASE_CONFIG</code>.
-                </p>
-                <div class="space-y-2">
-                    <input id="authEmail" type="email" placeholder="Email address" class="w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                    <input id="authPassword" type="password" placeholder="Password" class="w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                </div>
-                <div id="authErrorMsg" class="hidden text-xs text-rose-500 font-medium"></div>
-                <div class="grid grid-cols-2 gap-2">
-                    <button onclick="handleEmailSignIn()" class="py-2.5 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-600 text-white">Sign In</button>
-                    <button onclick="handleEmailSignUp()" class="py-2.5 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700">Create Account</button>
-                </div>
-                <button onclick="handleGoogleSignIn()" class="w-full py-2.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Continue with Google</button>
-                <button onclick="handlePasswordReset()" class="w-full text-[11px] text-slate-500 hover:text-emerald-500">Forgot password?</button>
-            </div>
-
-            <!-- Signed-in View -->
-            <div id="authSignedInView" class="hidden space-y-3">
-                <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-3 space-y-1">
-                    <div class="text-xs font-semibold text-emerald-600 dark:text-emerald-400">Cloud Sync Active</div>
-                    <div id="authUserEmail" class="text-sm font-bold truncate"></div>
-                    <div id="authUserId" class="text-[10px] text-slate-400 break-all"></div>
-                </div>
-                <button onclick="handleSignOut()" class="w-full py-2.5 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/20">Sign Out</button>
-            </div>
+        <div class="foot2">
+          <button class="btn" data-act="undo">Undo last ball</button>
+          <button class="btn" data-act="endInnings" id="endBtn">End innings</button>
         </div>
-    </div>
+      </div>
 
-    <!-- Custom Confirmation / Message Dialog -->
-    <div id="dialogModal" class="hidden fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="w-full max-w-xs rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4">
-            <h3 id="dialogTitle" class="text-base font-bold">Confirm</h3>
-            <p id="dialogMessage" class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed"></p>
-            <div class="flex justify-end gap-2">
-                <button id="dialogCancelBtn" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Cancel</button>
-                <button id="dialogConfirmBtn" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-white">OK</button>
-            </div>
+      <div class="card done" id="doneCard" hidden>
+        <div class="sub" style="font-weight:700">Match finished</div>
+        <div class="res" id="doneText"></div>
+        <div class="acts">
+          <button class="btn" data-act="undo">Undo</button>
+          <button class="btn primary" data-act="openNew">Start new match</button>
         </div>
+      </div>
+    </section>
+
+    <!-- OVERS -->
+    <section id="tab-overs" class="panel" hidden><div id="oversBody" class="panel"></div></section>
+
+    <!-- STATS -->
+    <section id="tab-stats" class="panel" hidden>
+      <div class="card"><div class="selects"><select id="statA" aria-label="First player"></select><span class="sub">vs</span><select id="statB" aria-label="Second player"></select></div></div>
+      <div id="statsBody" class="panel"></div>
+    </section>
+
+    <!-- HISTORY -->
+    <section id="tab-history" class="panel" hidden>
+      <div class="card" id="seriesCard"></div>
+      <div class="card">
+        <div class="row" style="margin-bottom:4px"><h3>Players</h3><span class="sub" id="playerCount"></span></div>
+        <div class="list" id="playerList"></div>
+      </div>
+      <div class="card">
+        <div class="row" style="margin-bottom:4px"><h3>Matches</h3><span class="sub" id="matchCount"></span></div>
+        <div class="list" id="matchList"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:10px">Data</h3>
+        <div class="tools">
+          <button class="btn sm primary" data-act="openPast">Add past match</button>
+          <button class="btn sm" data-act="export">Export backup</button>
+          <label class="btn sm" style="cursor:pointer">Import backup<input type="file" accept=".json,application/json" id="importFile" hidden></label>
+          <button class="btn sm danger" data-act="reset" style="margin-left:auto">Reset all</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<nav class="nav" aria-label="Sections"><div class="nav-in">
+  <button data-act="tab" data-arg="live" data-tab="live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 8c3 1 5 3 6.4 6.5M18.4 16c-3-1-5-3-6.4-6.5"/></svg>Score</button>
+  <button data-act="tab" data-arg="overs" data-tab="overs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Overs</button>
+  <button data-act="tab" data-arg="stats" data-tab="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V11M12 20V4M19 20v-7"/></svg>Stats</button>
+  <button data-act="tab" data-arg="history" data-tab="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>History</button>
+</div></nav>
+
+<!-- NEW MATCH -->
+<div class="sheet-wrap" id="newSheet" hidden data-act="backdrop"><div class="sheet">
+  <div class="row"><h2>New match</h2><button class="x-btn" data-act="closeSheet" data-arg="newSheet" aria-label="Close">✕</button></div>
+  <div class="f">Saved players (tap to fill)
+    <div class="players-chips" id="chips"></div>
+    <div class="row" style="gap:8px"><input type="text" id="quickName" placeholder="Add a player"><button class="btn sm" data-act="addPlayer">Add</button></div>
+  </div>
+  <div class="g2">
+    <label class="f">Bats first<input type="text" id="setP1"></label>
+    <label class="f">Bats second<input type="text" id="setP2"></label>
+  </div>
+  <div class="seg" id="fmtSeg">
+    <button data-act="fmt" data-arg="limited">Limited overs</button>
+    <button data-act="fmt" data-arg="test">Test (4 innings)</button>
+  </div>
+  <div class="g2">
+    <label class="f">Overs (0 = unlimited)<input type="number" id="setOvers" min="0" max="500" inputmode="numeric"></label>
+    <label class="f">Wickets<input type="number" id="setWkts" min="1" max="10" inputmode="numeric"></label>
+  </div>
+  <button class="btn primary block" data-act="startMatch">Start match</button>
+</div></div>
+
+<!-- EDIT OVERS -->
+<div class="sheet-wrap top" id="oversSheet" hidden data-act="backdrop"><div class="sheet">
+  <div class="row"><h2>Change overs</h2><button class="x-btn" data-act="closeSheet" data-arg="oversSheet" aria-label="Close">✕</button></div>
+  <label class="f">Overs per innings (0 = unlimited)<input type="number" id="editOvers" min="0" max="500" inputmode="numeric"></label>
+  <button class="btn primary block" data-act="saveOvers">Save</button>
+</div></div>
+
+<!-- PAST MATCH -->
+<div class="sheet-wrap" id="pastSheet" hidden data-act="backdrop"><div class="sheet">
+  <div class="row"><h2>Add past match</h2><button class="x-btn" data-act="closeSheet" data-arg="pastSheet" aria-label="Close">✕</button></div>
+  <div class="g2">
+    <label class="f">Batted first<input type="text" id="pastP1"></label>
+    <label class="f">Batted second<input type="text" id="pastP2"></label>
+  </div>
+  <div class="g2">
+    <label class="f">Overs (blank = unlimited)<input type="number" id="pastOvers" min="0" inputmode="numeric"></label>
+    <label class="f">Wickets<input type="number" id="pastWkts" min="1" max="10" value="2" inputmode="numeric"></label>
+  </div>
+  <label class="check">Test match<input type="checkbox" id="pastTest"></label>
+  <div id="pastRows" class="panel" style="gap:8px"></div>
+  <label class="f">If scores are level, super over winner
+    <select id="pastPick"><option value="">Not applicable</option></select>
+  </label>
+  <div class="err" id="pastErr" hidden></div>
+  <button class="btn primary block" data-act="savePast">Save match</button>
+</div></div>
+
+<!-- VIEW MATCH -->
+<div class="sheet-wrap" id="viewSheet" hidden data-act="backdrop"><div class="sheet">
+  <div class="row"><h2 id="viewTitle">Match</h2><button class="x-btn" data-act="closeSheet" data-arg="viewSheet" aria-label="Close">✕</button></div>
+  <div id="viewBody" class="panel" style="gap:8px"></div>
+  <div class="foot2"><button class="btn danger" id="viewDelete">Delete match</button><button class="btn" data-act="closeSheet" data-arg="viewSheet">Close</button></div>
+</div></div>
+
+<!-- SYNC -->
+<div class="sheet-wrap" id="syncSheet" hidden data-act="backdrop"><div class="sheet">
+  <div class="row"><h2>Sync across devices</h2><button class="x-btn" data-act="closeSheet" data-arg="syncSheet" aria-label="Close">✕</button></div>
+  <div id="syncOut" class="panel" style="gap:10px">
+    <p class="sub">Your matches are kept in a private bin on jsonbin.io that only your key can open. Make a free account there, copy your Master Key from the API Keys page, and paste it below.</p>
+    <label class="f">Master key<input type="password" id="syncKey" autocomplete="off" placeholder="Paste your JSONBin master key"></label>
+    <label class="f">Bin ID (leave empty on your first device)<input type="text" id="syncBin" autocomplete="off" placeholder="Created for you if empty"></label>
+    <div class="err" id="syncErr" hidden></div>
+    <button class="btn primary block" data-act="connect">Connect and sync</button>
+  </div>
+  <div id="syncIn" class="panel" style="gap:10px" hidden>
+    <div class="card" style="background:var(--surface2)"><div class="sub">Status</div><div style="font-weight:700" id="syncStatusText">Connected</div><div class="sub" id="syncLastText" style="font-size:12px"></div></div>
+    <label class="f">Setup link for your other devices<input type="text" id="syncLink" readonly></label>
+    <div class="g2"><button class="btn" data-act="copyLink">Copy link</button><button class="btn primary" data-act="syncNow">Sync now</button></div>
+    <p class="sub" style="font-size:12px">Open the link once on another device and it connects itself. The link contains your key, so treat it like a password.</p>
+    <button class="btn danger block" data-act="disconnect">Disconnect this device</button>
+  </div>
+</div></div>
+
+<!-- DIALOG -->
+<div class="sheet-wrap top" id="dialog" hidden style="z-index:90"><div class="sheet">
+  <h2 id="dlgTitle">Confirm</h2>
+  <p class="sub" id="dlgMsg" style="font-size:14px"></p>
+  <div class="foot2"><button class="btn" id="dlgNo">Cancel</button><button class="btn primary" id="dlgYes">OK</button></div>
+</div></div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const KEY = 'crease_state_v2', LEGACY_KEY = 'crease_state_v1', THEME_KEY = 'crease_theme';
+
+/* ---------------- State ---------------- */
+let S = { currentMatch: null, matchHistory: [], savedPlayers: ['Anant', 'Dedu'], deletedIds: [], updatedAt: 0 };
+let pendingExtra = null, setupTest = false, quickSlot = 1, activeTab = 'live';
+
+/* ---------------- Helpers ---------------- */
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ord = (n) => (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`);
+const fmtOv = (b) => `${Math.floor(b / 6)}.${b % 6}`;
+const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+function parseOv(s) {
+  const p = String(s || '0').trim().split('.');
+  return Math.max(0, (parseInt(p[0], 10) || 0) * 6 + Math.min(parseInt(p[1], 10) || 0, 5));
+}
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 2200);
+}
+function dialog({ title, message, yes = 'OK', no = 'Cancel', showNo = true, danger = false }) {
+  return new Promise((resolve) => {
+    $('dlgTitle').textContent = title; $('dlgMsg').textContent = message;
+    const Y = $('dlgYes'), N = $('dlgNo');
+    Y.textContent = yes; N.textContent = no; N.hidden = !showNo;
+    Y.className = 'btn ' + (danger ? 'danger' : 'primary');
+    $('dialog').hidden = false;
+    const done = (v) => { $('dialog').hidden = true; Y.onclick = N.onclick = null; resolve(v); };
+    Y.onclick = () => done(true); N.onclick = () => done(false);
+  });
+}
+const openSheet = (id) => ($(id).hidden = false);
+const closeSheet = (id) => ($(id).hidden = true);
+
+/* ---------------- Match model ---------------- */
+function newInnings(batting, bowling, so = false) {
+  return { batting, bowling, runs: 0, wickets: 0, legalBalls: 0, extras: 0, freeHit: false, declared: false, so, balls: [] };
+}
+function createMatch(p1, p2, maxOvers = 2, maxWickets = 2, isTest = false) {
+  return {
+    id: `live_${Date.now()}`, p1, p2, isTest,
+    maxOvers: Math.max(0, Number(maxOvers) || 0), maxWickets: Math.max(1, Number(maxWickets) || 2),
+    currentInningsIndex: 0, innings: [newInnings(p1, p2)], soStart: null,
+    status: 'live', winner: null, resultText: ''
+  };
+}
+const cur = () => S.currentMatch.innings[S.currentMatch.currentInningsIndex];
+const soWkts = (m) => Math.max(1, m.maxWickets - 1);
+const limitsOf = (m, inn) => (inn.so ? { overs: 1, wkts: soWkts(m) } : { overs: m.maxOvers, wkts: m.maxWickets });
+const totalOf = (m, name) => m.innings.filter((i) => !i.so && i.batting === name).reduce((s, i) => s + i.runs, 0);
+
+function sortKey(m) {
+  const mm = /^nb_match_(\d+)$/.exec(m.id);
+  if (mm) return Number(mm[1]);
+  return 1000 + (Number(String(m.id).split('_')[1]) || 0);
+}
+const allPlayers = () => {
+  const set = new Set(S.savedPlayers);
+  S.matchHistory.forEach((m) => { if (m.p1) set.add(m.p1); if (m.p2) set.add(m.p2); });
+  return [...set].sort((a, b) => a.localeCompare(b));
+};
+function addPlayer(name) {
+  const n = String(name || '').trim();
+  if (n && !S.savedPlayers.some((p) => p.toLowerCase() === n.toLowerCase())) S.savedPlayers.push(n);
+}
+
+/* Result text for a finished (or entered) match */
+function computeResult(m, { forceTie = false, pick = null } = {}) {
+  const main = m.innings.filter((i) => !i.so), so = m.innings.filter((i) => i.so);
+  const a = totalOf(m, m.p1), b = totalOf(m, m.p2);
+  let winner = 'Tie', text = 'Match tied';
+  if (a !== b) {
+    winner = a > b ? m.p1 : m.p2;
+    const last = main[main.length - 1], diff = Math.abs(a - b);
+    if (last && last.batting === winner) {
+      const left = Math.max(0, m.maxWickets - last.wickets);
+      text = `${winner} won by ${plural(left, 'wicket', 'wickets')}`;
+    } else text = `${winner} won by ${plural(diff, 'run', 'runs')}`;
+  } else if (so.length >= 2 && so.length % 2 === 0 && !forceTie) {
+    const x = so[so.length - 2], y = so[so.length - 1];
+    if (x.runs !== y.runs) {
+      const w = y.runs > x.runs ? y : x, l = w === y ? x : y;
+      winner = w.batting;
+      text = `${winner} won Super Over (${w.runs}/${w.wickets} vs ${l.runs}/${l.wickets})`;
+    }
+  } else if (pick && (pick === m.p1 || pick === m.p2)) {
+    winner = pick; text = `${pick} won Super Over`;
+  }
+  return { winner, text: text + (m.isTest ? ' (Test)' : '') };
+}
+
+/* ---------------- Seed data: 43 notebook matches ---------------- */
+function buildInitialMatches() {
+  const inn = (batting, bowling, runs, wickets, ov) => ({ batting, bowling, runs, wickets, legalBalls: parseOv(ov), extras: 0, freeHit: false, declared: false, so: false, balls: [] });
+  const m = (n, maxOvers, winner, resultText, innings, isTest = false) => {
+    if (innings.length === 4 && !isTest) { innings[2].so = true; innings[3].so = true; }
+    return { id: `nb_match_${n}`, p1: innings[0].batting, p2: innings[0].bowling, isTest, maxOvers, maxWickets: isTest ? 3 : 2, winner, resultText, innings };
+  };
+  return [
+    m(1,2,'Dedu','Dedu won by 2 wickets',[inn('Anant','Dedu',0,2,'0.5'),inn('Dedu','Anant',1,0,'0.1')]),
+    m(2,2,'Anant','Anant won by 1 wicket',[inn('Dedu','Anant',27,0,'2.0'),inn('Anant','Dedu',29,1,'1.4')]),
+    m(3,2,'Dedu','Dedu won by 7 runs',[inn('Dedu','Anant',20,0,'2.0'),inn('Anant','Dedu',13,1,'2.0')]),
+    m(4,2,'Dedu','Dedu won by 2 wickets',[inn('Anant','Dedu',1,2,'0.4'),inn('Dedu','Anant',2,0,'0.1')]),
+    m(5,2,'Anant','Anant won by 2 wickets',[inn('Dedu','Anant',14,0,'2.0'),inn('Anant','Dedu',18,0,'0.4')]),
+    m(6,2,'Anant','Anant won by 2 wickets',[inn('Dedu','Anant',19,0,'2.0'),inn('Anant','Dedu',20,0,'1.4')]),
+    m(7,2,'Anant','Anant won by 7 runs',[inn('Anant','Dedu',15,0,'2.0'),inn('Dedu','Anant',8,0,'2.0')]),
+    m(8,2,'Anant','Anant won by 2 wickets',[inn('Dedu','Anant',16,0,'2.0'),inn('Anant','Dedu',22,0,'1.2')]),
+    m(9,2,'Dedu','Dedu won by 28 runs',[inn('Dedu','Anant',29,1,'2.0'),inn('Anant','Dedu',1,2,'0.5')]),
+    m(10,2,'Anant','Anant won by 1 wicket',[inn('Dedu','Anant',17,1,'2.0'),inn('Anant','Dedu',18,1,'1.5')]),
+    m(11,2,'Anant','Anant won by 14 runs',[inn('Anant','Dedu',27,0,'2.0'),inn('Dedu','Anant',13,2,'2.0')]),
+    m(12,2,'Dedu','Dedu won by 2 wickets',[inn('Anant','Dedu',13,1,'2.0'),inn('Dedu','Anant',15,0,'1.5')]),
+    m(13,2,'Dedu','Dedu won by 23 runs',[inn('Dedu','Anant',24,0,'2.0'),inn('Anant','Dedu',1,2,'0.4')]),
+    m(14,2,'Dedu','Dedu won by 3 runs',[inn('Dedu','Anant',14,0,'2.0'),inn('Anant','Dedu',11,0,'2.0')]),
+    m(15,2,'Dedu','Dedu won by 1 run',[inn('Dedu','Anant',24,0,'2.0'),inn('Anant','Dedu',23,1,'2.0')]),
+    m(16,2,'Anant','Anant won by 2 wickets',[inn('Dedu','Anant',15,0,'2.0'),inn('Anant','Dedu',19,0,'1.0')]),
+    m(17,2,'Anant','Anant won by 13 runs',[inn('Anant','Dedu',25,0,'2.0'),inn('Dedu','Anant',12,2,'2.0')]),
+    m(18,2,'Anant','Anant won by 5 runs',[inn('Anant','Dedu',27,0,'2.0'),inn('Dedu','Anant',22,0,'2.0')]),
+    m(19,2,'Anant','Anant won by 18 runs',[inn('Anant','Dedu',38,1,'2.0'),inn('Dedu','Anant',20,0,'2.0')]),
+    m(20,3,'Anant','Anant won by 11 runs',[inn('Anant','Dedu',41,0,'3.0'),inn('Dedu','Anant',30,0,'3.0')]),
+    m(21,2,'Dedu','Dedu won by 19 runs',[inn('Dedu','Anant',32,0,'2.0'),inn('Anant','Dedu',13,0,'2.0')]),
+    m(22,2,'Anant','Anant won by 1 wicket',[inn('Dedu','Anant',12,1,'2.0'),inn('Anant','Dedu',16,1,'1.5')]),
+    m(23,2,'Dedu','Dedu won by 1 wicket',[inn('Anant','Dedu',11,1,'2.0'),inn('Dedu','Anant',14,1,'1.1')]),
+    m(24,2,'Dedu','Dedu won by 2 wickets',[inn('Anant','Dedu',22,0,'2.0'),inn('Dedu','Anant',23,0,'2.0')]),
+    m(25,2,'Anant','Anant won Super Over (13/0 vs 11/0)',[inn('Dedu','Anant',13,0,'2.0'),inn('Anant','Dedu',13,0,'2.0'),inn('Anant','Dedu',13,0,'1.0'),inn('Dedu','Anant',11,0,'1.0')]),
+    m(26,2,'Dedu','Dedu won Super Over (6/0 vs 1/1)',[inn('Dedu','Anant',16,0,'2.0'),inn('Anant','Dedu',16,0,'2.0'),inn('Anant','Dedu',1,1,'0.2'),inn('Dedu','Anant',6,0,'0.4')]),
+    m(27,2,'Anant','Anant won by 11 runs',[inn('Anant','Dedu',30,0,'2.0'),inn('Dedu','Anant',19,1,'2.0')]),
+    m(28,2,'Dedu','Dedu won by 1 run',[inn('Dedu','Anant',26,0,'2.0'),inn('Anant','Dedu',25,0,'2.0')]),
+    m(29,2,'Dedu','Dedu won by 2 runs',[inn('Dedu','Anant',24,0,'2.0'),inn('Anant','Dedu',22,1,'2.0')]),
+    m(30,2,'Anant','Anant won by 2 wickets',[inn('Dedu','Anant',15,0,'2.0'),inn('Anant','Dedu',19,0,'1.3')]),
+    m(31,2,'Anant','Anant won by 9 runs',[inn('Anant','Dedu',30,0,'2.0'),inn('Dedu','Anant',21,1,'2.0')]),
+    m(32,2,'Anant','Anant won by 9 runs',[inn('Anant','Dedu',32,0,'2.0'),inn('Dedu','Anant',23,0,'2.0')]),
+    m(33,2,'Anant','Anant won Super Over (12/0 vs 11/0)',[inn('Anant','Dedu',25,0,'2.0'),inn('Dedu','Anant',25,1,'2.0'),inn('Dedu','Anant',11,0,'1.0'),inn('Anant','Dedu',12,0,'1.0')]),
+    m(34,2,'Dedu','Dedu won by 2 runs',[inn('Dedu','Anant',21,1,'2.0'),inn('Anant','Dedu',19,1,'2.0')]),
+    m(35,2,'Anant','Anant won by 2 wickets',[inn('Dedu','Anant',0,2,'0.5'),inn('Anant','Dedu',1,0,'0.1')]),
+    m(36,2,'Anant','Anant won by 1 wicket',[inn('Dedu','Anant',5,2,'1.1'),inn('Anant','Dedu',6,1,'0.5')]),
+    m(37,2,'Dedu','Dedu won by 1 wicket',[inn('Anant','Dedu',30,1,'2.0'),inn('Dedu','Anant',31,1,'2.0')]),
+    m(38,2,'Anant','Anant won by 27 runs',[inn('Anant','Dedu',31,1,'2.0'),inn('Dedu','Anant',4,2,'0.3')]),
+    m(39,2,'Dedu','Dedu won by 18 runs',[inn('Dedu','Anant',22,1,'2.0'),inn('Anant','Dedu',4,2,'1.3')]),
+    m(40,3,'Anant','Anant won by 9 runs',[inn('Anant','Dedu',43,1,'3.0'),inn('Dedu','Anant',34,2,'2.4')]),
+    m(41,3,'Anant','Anant won by 5 runs',[inn('Anant','Dedu',8,2,'2.1'),inn('Dedu','Anant',3,2,'1.2')]),
+    m(42,2,'Anant','Anant won by 2 wickets',[inn('Dedu','Anant',2,2,'0.4'),inn('Anant','Dedu',7,0,'0.3')]),
+    m(43,0,'Anant','Anant won by 49 runs (Test)',[inn('Anant','Dedu',38,3,'4.2'),inn('Dedu','Anant',27,3,'6.4'),inn('Anant','Dedu',76,3,'6.3'),inn('Dedu','Anant',38,3,'7.0')],true)
+  ];
+}
+
+/* ---------------- Persistence (this device) ---------------- */
+function saveLocal() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { console.error('Local save failed', e); }
+}
+function sanitize() {
+  S.matchHistory.forEach((m) => (m.innings || []).forEach((i) => { i.balls = []; i.so = !!i.so; }));
+  S.matchHistory.sort((a, b) => sortKey(a) - sortKey(b));
+  if (S.currentMatch) S.currentMatch.innings.forEach((i) => (i.balls || []).forEach((b) => {
+    if (b.bat === undefined) b.bat = (b.runs || 0) - (b.extras || 0);
+  }));
+}
+function loadLocal() {
+  try {
+    let raw = localStorage.getItem(KEY), legacy = false;
+    if (!raw) { raw = localStorage.getItem(LEGACY_KEY); legacy = !!raw; }
+    if (!raw) return false;
+    const d = JSON.parse(raw);
+    S.matchHistory = Array.isArray(d.matchHistory) ? d.matchHistory : [];
+    S.savedPlayers = Array.isArray(d.savedPlayers) ? d.savedPlayers : [];
+    S.deletedIds = Array.isArray(d.deletedIds) ? d.deletedIds : [];
+    S.currentMatch = d.currentMatch || null;
+    S.updatedAt = legacy ? Date.now() : (d.updatedAt || 0);
+    if (S.currentMatch && S.currentMatch.soStart === undefined) S.currentMatch.soStart = null;
+    sanitize();
+    return true;
+  } catch (e) { console.error('Local load failed', e); return false; }
+}
+/* Every user change goes through commit(): save here, queue cloud push, redraw */
+function commit() {
+  S.updatedAt = Date.now();
+  saveLocal();
+  scheduleCloud();
+  renderAll();
+}
+
+/* ---------------- Scoring engine ---------------- */
+function score(kind, n = 0) {
+  const m = S.currentMatch;
+  if (!m || m.status === 'finished') return;
+  const inn = cur(), prevFH = inn.freeHit;
+  let b;
+  if (kind === 'wicket') {
+    if (prevFH) { toast('Free hit — not out'); b = { label: '0', type: 'run', total: 0, extras: 0, bat: 0, wicket: 0, legal: true, next: false }; }
+    else b = { label: 'W', type: 'wicket', total: 0, extras: 0, bat: 0, wicket: 1, legal: true, next: false };
+  } else if (kind === 'wide') b = { label: n ? `Wd+${n}` : 'Wd', type: 'wide', total: 1 + n, extras: 1 + n, bat: 0, wicket: 0, legal: false, next: prevFH };
+  else if (kind === 'noball') b = { label: n ? `Nb+${n}` : 'Nb', type: 'noball', total: 1 + n, extras: 1, bat: n, wicket: 0, legal: false, next: true };
+  else if (kind === 'bye') b = { label: `${n}B`, type: 'bye', total: n, extras: n, bat: 0, wicket: 0, legal: true, next: false };
+  else b = { label: String(n), type: 'run', total: n, extras: 0, bat: n, wicket: 0, legal: true, next: false };
+
+  b.prevFreeHit = prevFH;
+  b.overNumber = Math.floor(inn.legalBalls / 6);
+  inn.runs += b.total; inn.extras += b.extras; inn.wickets += b.wicket;
+  if (b.legal) inn.legalBalls += 1;
+  inn.freeHit = b.next; delete b.next;
+  inn.balls.push({ label: b.label, type: b.type, runs: b.total, extras: b.extras, bat: b.bat, wicket: b.wicket, legal: b.legal, prevFreeHit: b.prevFreeHit, overNumber: b.overNumber });
+  pendingExtra = null;
+
+  const outcome = advance(false);
+  commit();
+  if (outcome === 'tie') handleTie();
+}
+
+/* Decide what happens after a ball (or a manual end of innings) */
+function advance(force) {
+  const m = S.currentMatch, inn = cur(), idx = m.currentInningsIndex, L = limitsOf(m, inn);
+  const ended = force || inn.wickets >= L.wkts || (L.overs > 0 && inn.legalBalls >= L.overs * 6);
+
+  if (m.isTest) {
+    if (idx === 3) {
+      if (totalOf(m, inn.batting) > totalOf(m, inn.bowling) || ended) { finish(); return 'done'; }
+    } else if (ended) nextInnings();
+    return null;
+  }
+  if (inn.so) {
+    const second = (idx - m.soStart) % 2 === 1;
+    if (!second) { if (ended) nextInnings(); return null; }
+    const first = m.innings[idx - 1];
+    if (inn.runs > first.runs) { finish(); return 'done'; }
+    if (ended) { if (inn.runs < first.runs) { finish(); return 'done'; } return 'tie'; }
+    return null;
+  }
+  if (idx === 0) { if (ended) nextInnings(); return null; }
+  const target = m.innings[0].runs;
+  if (inn.runs > target) { finish(); return 'done'; }
+  if (ended) { if (inn.runs < target) { finish(); return 'done'; } return 'tie'; }
+  return null;
+}
+function nextInnings() {
+  const m = S.currentMatch, prev = cur();
+  m.innings.push(newInnings(prev.bowling, prev.batting, prev.so));
+  m.currentInningsIndex = m.innings.length - 1;
+  toast(prev.so ? 'Super over: second innings' : `${ord(m.currentInningsIndex + 1)} innings`);
+}
+async function handleTie() {
+  const go = await dialog({ title: 'Scores level', message: 'Play a super over to decide it?', yes: 'Super over', no: 'Call it a tie' });
+  const m = S.currentMatch;
+  if (go) {
+    const last = cur();
+    if (m.soStart == null) m.soStart = m.innings.length;
+    m.innings.push(newInnings(last.batting, last.bowling, true));
+    m.currentInningsIndex = m.innings.length - 1;
+    toast('Super over');
+  } else finish(true);
+  commit();
+}
+function finish(forceTie = false) {
+  const m = S.currentMatch;
+  const r = computeResult(m, { forceTie });
+  m.status = 'finished'; m.winner = r.winner; m.resultText = r.text;
+  const rec = {
+    id: m.id, p1: m.p1, p2: m.p2, isTest: m.isTest, maxOvers: m.maxOvers, maxWickets: m.maxWickets,
+    winner: r.winner, resultText: r.text, innings: m.innings.map((i) => ({ ...i, balls: [] }))
+  };
+  const at = S.matchHistory.findIndex((x) => x.id === rec.id);
+  if (at !== -1) S.matchHistory[at] = rec; else S.matchHistory.push(rec);
+  S.matchHistory.sort((a, b) => sortKey(a) - sortKey(b));
+  addPlayer(m.p1); addPlayer(m.p2);
+}
+function undo() {
+  const m = S.currentMatch; if (!m) return;
+  if (m.status === 'finished') {
+    // Re-open under a new id so other devices don't bring the old record back
+    S.matchHistory = S.matchHistory.filter((x) => x.id !== m.id);
+    if (!S.deletedIds.includes(m.id)) S.deletedIds.push(m.id);
+    m.id = `live_${Date.now()}`; m.status = 'live'; m.winner = null; m.resultText = '';
+  }
+  let inn = cur();
+  if (inn.balls.length === 0 && m.currentInningsIndex > 0) {
+    m.innings.pop(); m.currentInningsIndex = m.innings.length - 1;
+    if (m.soStart != null && m.soStart >= m.innings.length) m.soStart = null;
+    inn = cur(); inn.declared = false;
+  }
+  const last = inn.balls.pop();
+  if (!last) { toast('Nothing to undo'); return; }
+  inn.runs -= last.runs; inn.extras -= last.extras; inn.wickets -= last.wicket;
+  if (last.legal) inn.legalBalls = Math.max(0, inn.legalBalls - 1);
+  inn.freeHit = last.prevFreeHit;
+  pendingExtra = null;
+  commit();
+}
+async function endInnings() {
+  const m = S.currentMatch; if (!m || m.status === 'finished') return;
+  const inn = cur(), idx = m.currentInningsIndex;
+  const isLast = m.isTest ? idx === 3 : (idx >= 1 && (!inn.so || (idx - m.soStart) % 2 === 1));
+  const ok = await dialog({
+    title: isLast ? 'Finish the match?' : 'End this innings?',
+    message: isLast ? 'Close the innings and work out the result.' : 'Close this innings and switch the batting side.',
+    yes: isLast ? 'Finish' : 'Next innings'
+  });
+  if (!ok) return;
+  inn.declared = true;
+  const outcome = advance(true);
+  commit();
+  if (outcome === 'tie') handleTie();
+}
+
+/* ---------------- Rendering: score ---------------- */
+function ballClass(b) {
+  if (b.type === 'wicket') return 'w';
+  if (b.type === 'wide' || b.type === 'noball') return 'x';
+  if (b.type === 'bye') return 'b';
+  if (b.type === 'run' && b.bat === 6) return 's';
+  if (b.type === 'run' && b.bat === 4) return 'f';
+  return '';
+}
+function renderLive() {
+  const m = S.currentMatch; if (!m) return;
+  const inn = cur(), idx = m.currentInningsIndex;
+  $('matchLine').textContent = `${m.p1} vs ${m.p2}`;
+  $('fmtBtn').textContent = `${m.isTest ? 'Test · ' : ''}${m.maxOvers > 0 ? m.maxOvers + ' overs' : 'unlimited overs'} · ${m.maxWickets} wkts`;
+  $('innLabel').textContent = inn.so ? 'Super over' : `${ord(idx + 1)} innings`;
+  $('freeHit').hidden = !inn.freeHit;
+  $('batName').textContent = inn.batting;
+  $('bowlName').textContent = `${inn.bowling} bowling`;
+  $('scoreMain').textContent = `${inn.runs}/${inn.wickets}`;
+  $('ovDone').textContent = fmtOv(inn.legalBalls);
+  const L = limitsOf(m, inn);
+  $('ovMax').textContent = L.overs > 0 ? `/${L.overs}` : '';
+  $('crr').textContent = inn.legalBalls ? ((inn.runs / inn.legalBalls) * 6).toFixed(2) : '0.00';
+  $('ext').textContent = inn.extras;
+
+  // Chase / lead banner
+  const chase = $('chase'), live = m.status === 'live';
+  chase.hidden = true; $('rrr').textContent = ''; $('chaseBarWrap').hidden = false;
+  let target = null;
+  if (live && !m.isTest && !inn.so && idx === 1) target = m.innings[0].runs + 1;
+  if (live && inn.so && (idx - m.soStart) % 2 === 1) target = m.innings[idx - 1].runs + 1;
+  if (target !== null) {
+    const need = Math.max(0, target - inn.runs);
+    const left = L.overs > 0 ? Math.max(0, L.overs * 6 - inn.legalBalls) : null;
+    $('chaseText').textContent = left !== null ? `Target ${target} · need ${need} off ${left}` : `Target ${target} · need ${need}`;
+    if (left) $('rrr').textContent = `RRR ${((need / left) * 6).toFixed(2)}`;
+    $('chaseBar').style.width = `${Math.min(100, (inn.runs / target) * 100)}%`;
+    chase.hidden = false;
+  } else if (live && m.isTest && idx >= 1) {
+    const mine = totalOf(m, inn.batting), theirs = totalOf(m, inn.bowling), diff = mine - theirs;
+    if (idx === 3) {
+      $('chaseText').textContent = `Target ${theirs + 1} · need ${Math.max(0, theirs - mine + 1)}`;
+      $('chaseBar').style.width = `${Math.min(100, (mine / (theirs + 1)) * 100)}%`;
+    } else {
+      $('chaseText').textContent = diff > 0 ? `${inn.batting} lead by ${diff}` : diff < 0 ? `${inn.batting} trail by ${-diff}` : 'Scores level';
+      $('chaseBarWrap').hidden = true;
+    }
+    chase.hidden = false;
+  }
+
+  const strip = $('testStrip');
+  if (m.isTest && m.innings.length > 1) {
+    strip.hidden = false;
+    strip.innerHTML = m.innings.slice(0, -1).map((i, k) => `<span class="num">${ord(k + 1)}: <b>${esc(i.batting)}</b> ${i.runs}/${i.wickets}</span>`).join('');
+  } else strip.hidden = true;
+
+  // This over: six slots
+  const overIdx = Math.floor(inn.legalBalls / 6);
+  let shown = overIdx;
+  if (inn.legalBalls > 0 && inn.legalBalls % 6 === 0 && !inn.balls.some((b) => b.overNumber === overIdx)) shown = overIdx - 1;
+  const ob = inn.balls.filter((b) => b.overNumber === shown);
+  const legalIn = ob.filter((b) => b.legal).length;
+  $('overBalls').innerHTML =
+    ob.map((b) => `<span class="ball ${ballClass(b)}">${esc(b.label)}</span>`).join('') +
+    Array.from({ length: Math.max(0, 6 - legalIn) }, () => '<span class="ball empty"></span>').join('');
+
+  // Pad state
+  document.querySelectorAll('#extraChips .chip').forEach((c) => c.classList.toggle('on', c.dataset.arg === pendingExtra));
+  const hint = $('extraHint');
+  const hints = { wide: 'Wide: tap the runs run as well, or 0 for just the wide.', noball: 'No ball: tap the runs off the bat, or 0 for just the no ball.', bye: 'Byes: tap how many were run.' };
+  hint.hidden = !pendingExtra; hint.textContent = pendingExtra ? hints[pendingExtra] : '';
+  $('endBtn').textContent = m.isTest ? 'Declare / end' : 'End innings';
+  $('pad').hidden = !live;
+  $('doneCard').hidden = live;
+  if (!live) $('doneText').textContent = m.resultText;
+}
+
+/* ---------------- Rendering: overs ---------------- */
+function renderOvers() {
+  const m = S.currentMatch; if (!m) return;
+  $('oversBody').innerHTML = m.innings.map((inn, idx) => {
+    const groups = {};
+    inn.balls.forEach((b) => (groups[b.overNumber] = groups[b.overNumber] || []).push(b));
+    const keys = Object.keys(groups).map(Number).sort((a, b) => a - b);
+    const rows = keys.length ? keys.map((k) => {
+      const bs = groups[k];
+      return `<div class="ov-row"><span class="ol">Over ${k + 1}</span><div class="balls">${bs.map((b) => `<span class="ball ${ballClass(b)}">${esc(b.label)}</span>`).join('')}</div><span class="ov-tot num">${bs.reduce((s, b) => s + b.runs, 0)}/${bs.reduce((s, b) => s + b.wicket, 0)}</span></div>`;
+    }).join('') : '<div class="empty">No balls scored in this innings yet.</div>';
+    return `<div class="card">
+      <div class="row"><div><div class="sub" style="font-weight:600">${inn.so ? 'Super over' : ord(idx + 1) + ' innings'}</div><h3>${esc(inn.batting)}</h3></div>
+      <div style="text-align:right"><div class="num" style="font-family:var(--display);font-weight:800;font-size:26px">${inn.runs}/${inn.wickets}</div><div class="sub num">${fmtOv(inn.legalBalls)} ov · ${inn.extras} extras</div></div></div>
+      <div style="margin-top:8px">${rows}</div></div>`;
+  }).join('');
+}
+
+/* ---------------- Stats ---------------- */
+function playerStats(name) {
+  const s = { name, matches: 0, wins: 0, losses: 0, ties: 0, runs: 0, balls: 0, outs: 0, highest: 0, wkts: 0, conceded: 0, bowled: 0, defend: 0, chase: 0, superOver: 0 };
+  S.matchHistory.forEach((m) => {
+    if (m.p1 !== name && m.p2 !== name) return;
+    s.matches++;
+    if (m.winner === name) {
+      s.wins++;
+      const rt = (m.resultText || '').toLowerCase();
+      if (rt.includes('super over')) s.superOver++; else if (rt.includes('wicket')) s.chase++; else s.defend++;
+    } else if (m.winner === 'Tie' || m.winner === 'Draw') s.ties++; else s.losses++;
+    (m.innings || []).forEach((i) => {
+      if (i.so) return;   // super overs are kept out of career batting and bowling numbers
+      if (i.batting === name) { s.runs += i.runs; s.balls += i.legalBalls; s.outs += i.wickets; s.highest = Math.max(s.highest, i.runs); }
+      if (i.bowling === name) { s.wkts += i.wickets; s.conceded += i.runs; s.bowled += i.legalBalls; }
+    });
+  });
+  s.avg = s.outs ? (s.runs / s.outs).toFixed(2) : s.runs ? `${s.runs}*` : '0.00';
+  s.sr = s.balls ? ((s.runs / s.balls) * 100).toFixed(1) : '0.0';
+  s.econ = s.bowled ? ((s.conceded / s.bowled) * 6).toFixed(2) : '0.00';
+  s.winPct = s.matches ? Math.round((s.wins / s.matches) * 100) : 0;
+  return s;
+}
+function lineChart(data, ka, kb) {
+  const W = 320, H = 170, mg = { t: 10, r: 12, b: 22, l: 26 };
+  const n = Math.max(1, data.length - 1), maxY = Math.max(1, ...data.map((d) => Math.max(d[ka], d[kb])));
+  const x = (i) => mg.l + (i / n) * (W - mg.l - mg.r), y = (v) => H - mg.b - (v / maxY) * (H - mg.t - mg.b);
+  const path = (k) => data.map((d, j) => `${j ? 'L' : 'M'}${x(j).toFixed(1)},${y(d[k]).toFixed(1)}`).join('');
+  const ticks = [0, 1, 2, 3, 4].map((t) => { const v = (maxY / 4) * t; return `<line x1="${mg.l}" x2="${W - mg.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${mg.l - 5}" y="${y(v) + 3}" text-anchor="end" font-size="9.5" fill="var(--mute)">${Math.round(v)}</text>`; }).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Cumulative wins">${ticks}
+    <path d="${path(ka)}" fill="none" stroke="var(--grass)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="${path(kb)}" fill="none" stroke="var(--four)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+    <text x="${mg.l}" y="${H - 6}" font-size="9.5" fill="var(--mute)">0</text><text x="${W - mg.r}" y="${H - 6}" text-anchor="end" font-size="9.5" fill="var(--mute)">${data.length - 1} matches</text></svg>`;
+}
+function barChart(rows) {
+  const W = 320, H = 170, mg = { t: 8, r: 8, b: 22, l: 26 };
+  const maxY = Math.max(10, ...rows.map((r) => Math.max(r.a, r.b)));
+  const band = (W - mg.l - mg.r) / rows.length, bw = Math.min(11, (band * 0.8) / 2);
+  const y = (v) => H - mg.b - (v / maxY) * (H - mg.t - mg.b);
+  const grid = [0, 1, 2, 3].map((t) => { const v = (maxY / 3) * t; return `<line x1="${mg.l}" x2="${W - mg.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${mg.l - 5}" y="${y(v) + 3}" text-anchor="end" font-size="9.5" fill="var(--mute)">${Math.round(v)}</text>`; }).join('');
+  const bars = rows.map((r, i) => {
+    const cx = mg.l + band * i + band / 2;
+    return `<rect x="${cx - bw - 1}" y="${y(r.a)}" width="${bw}" height="${y(0) - y(r.a)}" rx="2" fill="var(--grass)"/><rect x="${cx + 1}" y="${y(r.b)}" width="${bw}" height="${y(0) - y(r.b)}" rx="2" fill="var(--four)"/>${rows.length <= 10 || i % 2 === 0 ? `<text x="${cx}" y="${H - 7}" text-anchor="middle" font-size="9" fill="var(--mute)">${esc(r.label)}</text>` : ''}`;
+  }).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Runs per match">${grid}${bars}</svg>`;
+}
+function renderStats() {
+  const players = allPlayers(), A = $('statA'), B = $('statB'), body = $('statsBody');
+  const keepA = A.value, keepB = B.value;
+  const opts = players.map((p) => `<option>${esc(p)}</option>`).join('');
+  A.innerHTML = opts; B.innerHTML = opts;
+  if (players.length < 2) { body.innerHTML = '<div class="card empty">Add two players and a match to see stats.</div>'; return; }
+  A.value = players.includes(keepA) ? keepA : players[0];
+  B.value = players.includes(keepB) && keepB !== A.value ? keepB : players.find((p) => p !== A.value);
+  const pa = A.value, pb = B.value;
+  const h2h = S.matchHistory.filter((m) => (m.p1 === pa && m.p2 === pb) || (m.p1 === pb && m.p2 === pa));
+  const wa = h2h.filter((m) => m.winner === pa).length, wb = h2h.filter((m) => m.winner === pb).length, ties = h2h.length - wa - wb;
+  const pct = (v) => (h2h.length ? Math.round((v / h2h.length) * 100) : 0);
+  const sa = playerStats(pa), sb = playerStats(pb);
+
+  // Current streak
+  let streak = 'No streak yet';
+  if (h2h.length) {
+    const lastW = h2h[h2h.length - 1].winner;
+    let c = 0; for (let i = h2h.length - 1; i >= 0 && h2h[i].winner === lastW; i--) c++;
+    streak = lastW === pa || lastW === pb ? `${lastW} won the last ${c === 1 ? 'match' : c + ' matches'}` : 'Last match tied';
+  }
+  // Cumulative wins
+  let ca = 0, cb = 0; const cum = [{ a: 0, b: 0 }];
+  h2h.forEach((m) => { if (m.winner === pa) ca++; if (m.winner === pb) cb++; cum.push({ a: ca, b: cb }); });
+  // Runs per match
+  const last = h2h.slice(-12);
+  const bars = last.map((m, i) => ({
+    label: `#${h2h.length - last.length + i + 1}`,
+    a: m.innings.filter((x) => !x.so && x.batting === pa).reduce((s, x) => s + x.runs, 0),
+    b: m.innings.filter((x) => !x.so && x.batting === pb).reduce((s, x) => s + x.runs, 0)
+  }));
+  const form = h2h.slice(-10).map((m) => { const r = m.winner === pa ? 'W' : m.winner === pb ? 'L' : 'T'; return `<span class="${r}">${r}</span>`; }).join('');
+  const how = (s) => `<div style="margin-top:12px"><div class="row"><b class="${s.name === pa ? 'pa' : 'pb'}">${esc(s.name)}</b><span class="sub">${plural(s.wins, 'win', 'wins')}</span></div>
+    <div class="tri3"><div class="num">${s.defend}<small>Defending</small></div><div class="num">${s.chase}<small>Chasing</small></div><div class="num">${s.superOver}<small>Super over</small></div></div></div>`;
+  const rows = [
+    ['Matches', sa.matches, sb.matches], ['Win rate', sa.winPct + '%', sb.winPct + '%'], ['Runs', sa.runs, sb.runs],
+    ['Batting average', sa.avg, sb.avg], ['Strike rate', sa.sr, sb.sr], ['Highest innings', sa.highest, sb.highest],
+    ['Wickets', sa.wkts, sb.wkts], ['Economy', sa.econ, sb.econ]
+  ];
+  body.innerHTML = `
+    <div class="kpis">
+      <div class="kpi"><div class="v num">${h2h.length}</div><div class="l">Played together</div></div>
+      <div class="kpi"><div class="v num">${ties}</div><div class="l">Tied</div></div>
+      <div class="kpi"><div class="v num pa">${wa}</div><div class="l">${esc(pa)} wins · ${pct(wa)}%</div></div>
+      <div class="kpi"><div class="v num pb">${wb}</div><div class="l">${esc(pb)} wins · ${pct(wb)}%</div></div>
     </div>
-
-    <!-- Toast Notification -->
-    <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold shadow-lg"></div>
-
-    <!-- ==================== FIREBASE MODULE (Cloud Sync & Auth) ==================== -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import {
-            getAuth,
-            onAuthStateChanged,
-            signInWithEmailAndPassword,
-            createUserWithEmailAndPassword,
-            sendPasswordResetEmail,
-            signInWithPopup,
-            GoogleAuthProvider,
-            signInWithCustomToken,
-            signInAnonymously,
-            signOut
-        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import {
-            getFirestore,
-            doc,
-            setDoc,
-            onSnapshot
-        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-        // Paste your Firebase Web App config here for GitHub Pages cloud sync:
-        const GITHUB_PAGES_FIREBASE_CONFIG = null;
-
-        const resolvedConfig = (typeof __firebase_config !== 'undefined' && __firebase_config)
-            ? JSON.parse(__firebase_config)
-            : GITHUB_PAGES_FIREBASE_CONFIG;
-
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'crease-scorekeeper';
-
-        let auth = null;
-        let db = null;
-        let unsubState = null;
-
-        window.cloudSync = {
-            configured: false,
-            user: null,
-            saveState: async () => {},
-            emailSignIn: async () => { throw new Error('Add your Firebase config to enable Sign In.'); },
-            emailSignUp: async () => { throw new Error('Add your Firebase config to enable Account Creation.'); },
-            googleSignIn: async () => { throw new Error('Add your Firebase config to enable Google Sign-In.'); },
-            resetPassword: async () => { throw new Error('Add your Firebase config to enable Password Reset.'); },
-            signOut: async () => {}
-        };
-
-        if (resolvedConfig) {
-            try {
-                const app = initializeApp(resolvedConfig);
-                auth = getAuth(app);
-                db = getFirestore(app);
-                window.cloudSync.configured = true;
-
-                const getStateDocRef = (uid) => doc(db, 'artifacts', appId, 'users', uid, 'crease', 'state');
-
-                window.cloudSync.saveState = async (payload) => {
-                    if (!auth?.currentUser) {
-                        window.pendingCloudPayload = payload;
-                        return;
-                    }
-                    try {
-                        window.pendingCloudPayload = null;
-                        window.isSavingToCloud = true;
-                        const cleanPayload = JSON.parse(JSON.stringify(payload));
-                        await setDoc(getStateDocRef(auth.currentUser.uid), {
-                            ...cleanPayload,
-                            updatedAt: Date.now()
-                        });
-                    } catch (err) {
-                        console.error('Cloud save error:', err);
-                        if (typeof window.showToast === 'function') {
-                            window.showToast('Cloud save failed — check Firebase rules');
-                        }
-                    } finally {
-                        window.isSavingToCloud = false;
-                    }
-                };
-
-                window.cloudSync.emailSignIn = (email, password) => signInWithEmailAndPassword(auth, email, password);
-                window.cloudSync.emailSignUp = (email, password) => createUserWithEmailAndPassword(auth, email, password);
-                window.cloudSync.googleSignIn = () => signInWithPopup(auth, new GoogleAuthProvider());
-                window.cloudSync.resetPassword = (email) => sendPasswordResetEmail(auth, email);
-                window.cloudSync.signOut = () => signOut(auth);
-
-                // Sign in with custom token if provided, otherwise fall back to anonymous auth
-                // so changes persist across reloads even before linking an email/Google account.
-                const initAuth = async () => {
-                    try {
-                        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                            await signInWithCustomToken(auth, __initial_auth_token);
-                        } else if (!auth.currentUser) {
-                            await signInAnonymously(auth);
-                        }
-                    } catch (err) {
-                        console.error('Initial auth failed:', err);
-                        try {
-                            await signInAnonymously(auth);
-                        } catch (anonErr) {
-                            console.error('Anonymous fallback failed:', anonErr);
-                        }
-                    }
-                };
-                initAuth();
-
-                onAuthStateChanged(auth, (user) => {
-                    window.cloudSync.user = user;
-                    if (typeof window.updateAuthUI === 'function') window.updateAuthUI(user);
-
-                    if (unsubState) {
-                        unsubState();
-                        unsubState = null;
-                    }
-
-                    if (user) {
-                        if (window.pendingCloudPayload) {
-                            window.cloudSync.saveState(window.pendingCloudPayload);
-                        }
-                        unsubState = onSnapshot(
-                            getStateDocRef(user.uid),
-                            (snap) => {
-                                if (window.isSavingToCloud || window.pendingCloudPayload) return;
-                                if (snap.exists() && typeof window.applyRemoteState === 'function') {
-                                    window.applyRemoteState(snap.data());
-                                }
-                            },
-                            (err) => {
-                                console.error('Cloud sync listener error:', err);
-                                if (typeof window.showToast === 'function') {
-                                    window.showToast('Cloud sync error — check connection');
-                                }
-                            }
-                        );
-                    }
-                });
-            } catch (err) {
-                console.error('Firebase init failed:', err);
-            }
-        }
-    </script>
-
-    <!-- ==================== APPLICATION LOGIC ==================== -->
-    <script>
-        // ---- In-Memory Application State ----
-        let currentMatch = null;
-        let matchHistory = [];
-        let savedPlayers = ['Anant', 'Dedu'];
-        let setupIsTest = false;
-        let nextQuickFillSlot = 1;
-        let isApplyingRemote = false;
-        let hasLoadedRemoteState = false;
-        let hasUserModifiedState = false;
-
-        // ---- Utility Helpers ----
-        function escapeHtml(str) {
-            return String(str ?? '').replace(/[&<>"']/g, (c) => ({
-                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-            }[c]));
-        }
-
-        function formatOvers(balls) {
-            const ov = Math.floor(balls / 6);
-            const rem = balls % 6;
-            return `${ov}.${rem}`;
-        }
-
-        function parseOversToBalls(oversStr) {
-            const clean = String(oversStr || '0').trim();
-            if (!clean) return 0;
-            const parts = clean.split('.');
-            const ov = parseInt(parts[0], 10) || 0;
-            const rem = parseInt(parts[1], 10) || 0;
-            return Math.max(0, ov * 6 + Math.min(rem, 5));
-        }
-
-        function formatOrdinal(n) {
-            if (n === 1) return '1st';
-            if (n === 2) return '2nd';
-            if (n === 3) return '3rd';
-            return `${n}th`;
-        }
-
-        function showToast(msg) {
-            const el = document.getElementById('toast');
-            el.textContent = msg;
-            el.classList.remove('hidden');
-            clearTimeout(window._toastTimer);
-            window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
-        }
-
-        function showDialog({ title, message, confirmText = 'OK', cancelText = 'Cancel', showCancel = true, danger = false }) {
-            return new Promise((resolve) => {
-                const modal = document.getElementById('dialogModal');
-                document.getElementById('dialogTitle').textContent = title;
-                document.getElementById('dialogMessage').textContent = message;
-                const cancelBtn = document.getElementById('dialogCancelBtn');
-                const confirmBtn = document.getElementById('dialogConfirmBtn');
-                cancelBtn.textContent = cancelText;
-                cancelBtn.classList.toggle('hidden', !showCancel);
-                confirmBtn.textContent = confirmText;
-                confirmBtn.className = `px-3.5 py-2 rounded-xl text-xs font-bold text-white ${danger ? 'bg-rose-500 hover:bg-rose-600' : 'bg-emerald-500 hover:bg-emerald-600'}`;
-                modal.classList.remove('hidden');
-
-                const cleanup = (result) => {
-                    modal.classList.add('hidden');
-                    cancelBtn.onclick = null;
-                    confirmBtn.onclick = null;
-                    resolve(result);
-                };
-                cancelBtn.onclick = () => cleanup(false);
-                confirmBtn.onclick = () => cleanup(true);
-            });
-        }
-
-        function closeModal(id) {
-            document.getElementById(id).classList.add('hidden');
-        }
-
-        function toggleTheme() {
-            const isDark = document.documentElement.classList.toggle('dark');
-            document.getElementById('themeColorMeta').setAttribute('content', isDark ? '#0b1120' : '#f8fafc');
-            if (!document.getElementById('tab-stats').classList.contains('hidden')) {
-                renderStatsTab();
-            }
-        }
-
-        function syncToCloud() {
-            if (isApplyingRemote) return;
-            hasUserModifiedState = true;
-            const payload = {
-                currentMatch,
-                matchHistory,
-                savedPlayers
-            };
-            if (window.cloudSync && window.cloudSync.user) {
-                window.cloudSync.saveState(payload);
-            } else {
-                // Queue latest state until auth finishes initializing
-                window.pendingCloudPayload = payload;
-            }
-        }
-
-        window.applyRemoteState = function(data) {
-            if (!data) return;
-            isApplyingRemote = true;
-            hasLoadedRemoteState = true;
-            try {
-                if (data.currentMatch) currentMatch = data.currentMatch;
-                if (Array.isArray(data.matchHistory)) matchHistory = data.matchHistory;
-                if (Array.isArray(data.savedPlayers)) savedPlayers = data.savedPlayers;
-                renderAll();
-            } finally {
-                isApplyingRemote = false;
-            }
-        };
-
-        // ---- Match & Innings Factories ----
-        function createEmptyInnings(batting, bowling) {
-            return {
-                batting,
-                bowling,
-                runs: 0,
-                wickets: 0,
-                legalBalls: 0,
-                extras: 0,
-                freeHit: false,
-                declared: false,
-                balls: []
-            };
-        }
-
-        function createDefaultMatch(p1, p2, maxOvers = 2, maxWickets = 2, isTest = false) {
-            return {
-                id: `live_${Date.now()}`,
-                p1,
-                p2,
-                isTest,
-                maxOvers: Number(maxOvers) || 0,
-                maxWickets: Math.max(1, Number(maxWickets) || 2),
-                currentInningsIndex: 0,
-                innings: [createEmptyInnings(p1, p2)],
-                status: 'live', // 'live' | 'finished'
-                winner: null,
-                resultText: ''
-            };
-        }
-
-        function addKnownPlayer(name) {
-            const clean = String(name || '').trim();
-            if (!clean) return;
-            if (!savedPlayers.some((p) => p.toLowerCase() === clean.toLowerCase())) {
-                savedPlayers.push(clean);
-            }
-        }
-
-        function getAllKnownPlayers() {
-            const set = new Set(savedPlayers);
-            matchHistory.forEach((m) => {
-                if (m.p1) set.add(m.p1);
-                if (m.p2) set.add(m.p2);
-            });
-            return Array.from(set).sort((a, b) => a.localeCompare(b));
-        }
-
-        // ---- Pre-loaded 43 Notebook Matches (Anant vs Dedu) ----
-        function buildInitialMatches() {
-            const inn = (batting, bowling, runs, wickets, oversStr) => ({
-                batting,
-                bowling,
-                runs,
-                wickets,
-                legalBalls: parseOversToBalls(oversStr),
-                extras: 0,
-                freeHit: false,
-                declared: false,
-                balls: []
-            });
-            const m = (num, maxOvers, winner, resultText, innings, isTest = false) => ({
-                id: `nb_match_${num}`,
-                p1: innings[0].batting,
-                p2: innings[0].bowling,
-                isTest,
-                maxOvers,
-                maxWickets: isTest ? 3 : 2,
-                winner,
-                resultText,
-                innings
-            });
-
-            return [
-                m(1, 2, 'Dedu', 'Dedu won by 2 wickets', [inn('Anant', 'Dedu', 0, 2, '0.5'), inn('Dedu', 'Anant', 1, 0, '0.1')]),
-                m(2, 2, 'Anant', 'Anant won by 1 wicket', [inn('Dedu', 'Anant', 27, 0, '2.0'), inn('Anant', 'Dedu', 29, 1, '1.4')]),
-                m(3, 2, 'Dedu', 'Dedu won by 7 runs', [inn('Dedu', 'Anant', 20, 0, '2.0'), inn('Anant', 'Dedu', 13, 1, '2.0')]),
-                m(4, 2, 'Dedu', 'Dedu won by 2 wickets', [inn('Anant', 'Dedu', 1, 2, '0.4'), inn('Dedu', 'Anant', 2, 0, '0.1')]),
-                m(5, 2, 'Anant', 'Anant won by 2 wickets', [inn('Dedu', 'Anant', 14, 0, '2.0'), inn('Anant', 'Dedu', 18, 0, '0.4')]),
-                m(6, 2, 'Anant', 'Anant won by 2 wickets', [inn('Dedu', 'Anant', 19, 0, '2.0'), inn('Anant', 'Dedu', 20, 0, '1.4')]),
-                m(7, 2, 'Anant', 'Anant won by 7 runs', [inn('Anant', 'Dedu', 15, 0, '2.0'), inn('Dedu', 'Anant', 8, 0, '2.0')]),
-                m(8, 2, 'Anant', 'Anant won by 2 wickets', [inn('Dedu', 'Anant', 16, 0, '2.0'), inn('Anant', 'Dedu', 22, 0, '1.2')]),
-                m(9, 2, 'Dedu', 'Dedu won by 28 runs', [inn('Dedu', 'Anant', 29, 1, '2.0'), inn('Anant', 'Dedu', 1, 2, '0.5')]),
-                m(10, 2, 'Anant', 'Anant won by 1 wicket', [inn('Dedu', 'Anant', 17, 1, '2.0'), inn('Anant', 'Dedu', 18, 1, '1.5')]),
-                m(11, 2, 'Anant', 'Anant won by 14 runs', [inn('Anant', 'Dedu', 27, 0, '2.0'), inn('Dedu', 'Anant', 13, 2, '2.0')]),
-                m(12, 2, 'Dedu', 'Dedu won by 2 wickets', [inn('Anant', 'Dedu', 13, 1, '2.0'), inn('Dedu', 'Anant', 15, 0, '1.5')]),
-                m(13, 2, 'Dedu', 'Dedu won by 23 runs', [inn('Dedu', 'Anant', 24, 0, '2.0'), inn('Anant', 'Dedu', 1, 2, '0.4')]),
-                m(14, 2, 'Dedu', 'Dedu won by 3 runs', [inn('Dedu', 'Anant', 14, 0, '2.0'), inn('Anant', 'Dedu', 11, 0, '2.0')]),
-                m(15, 2, 'Dedu', 'Dedu won by 1 run', [inn('Dedu', 'Anant', 24, 0, '2.0'), inn('Anant', 'Dedu', 23, 1, '2.0')]),
-                m(16, 2, 'Anant', 'Anant won by 2 wickets', [inn('Dedu', 'Anant', 15, 0, '2.0'), inn('Anant', 'Dedu', 19, 0, '1.0')]),
-                m(17, 2, 'Anant', 'Anant won by 13 runs', [inn('Anant', 'Dedu', 25, 0, '2.0'), inn('Dedu', 'Anant', 12, 2, '2.0')]),
-                m(18, 2, 'Anant', 'Anant won by 5 runs', [inn('Anant', 'Dedu', 27, 0, '2.0'), inn('Dedu', 'Anant', 22, 0, '2.0')]),
-                m(19, 2, 'Anant', 'Anant won by 18 runs', [inn('Anant', 'Dedu', 38, 1, '2.0'), inn('Dedu', 'Anant', 20, 0, '2.0')]),
-                m(20, 3, 'Anant', 'Anant won by 11 runs', [inn('Anant', 'Dedu', 41, 0, '3.0'), inn('Dedu', 'Anant', 30, 0, '3.0')]),
-                m(21, 2, 'Dedu', 'Dedu won by 19 runs', [inn('Dedu', 'Anant', 32, 0, '2.0'), inn('Anant', 'Dedu', 13, 0, '2.0')]),
-                m(22, 2, 'Anant', 'Anant won by 1 wicket', [inn('Dedu', 'Anant', 12, 1, '2.0'), inn('Anant', 'Dedu', 16, 1, '1.5')]),
-                m(23, 2, 'Dedu', 'Dedu won by 1 wicket', [inn('Anant', 'Dedu', 11, 1, '2.0'), inn('Dedu', 'Anant', 14, 1, '1.1')]),
-                m(24, 2, 'Dedu', 'Dedu won by 2 wickets', [inn('Anant', 'Dedu', 22, 0, '2.0'), inn('Dedu', 'Anant', 23, 0, '2.0')]),
-                m(25, 2, 'Anant', 'Anant won Super Over (13/0 vs 11/0)', [inn('Dedu', 'Anant', 13, 0, '2.0'), inn('Anant', 'Dedu', 13, 0, '2.0'), inn('Anant', 'Dedu', 13, 0, '1.0'), inn('Dedu', 'Anant', 11, 0, '1.0')]),
-                m(26, 2, 'Dedu', 'Dedu won Super Over (6/0 vs 1/1)', [inn('Dedu', 'Anant', 16, 0, '2.0'), inn('Anant', 'Dedu', 16, 0, '2.0'), inn('Anant', 'Dedu', 1, 1, '0.2'), inn('Dedu', 'Anant', 6, 0, '0.4')]),
-                m(27, 2, 'Anant', 'Anant won by 11 runs', [inn('Anant', 'Dedu', 30, 0, '2.0'), inn('Dedu', 'Anant', 19, 1, '2.0')]),
-                m(28, 2, 'Dedu', 'Dedu won by 1 run', [inn('Dedu', 'Anant', 26, 0, '2.0'), inn('Anant', 'Dedu', 25, 0, '2.0')]),
-                m(29, 2, 'Dedu', 'Dedu won by 2 runs', [inn('Dedu', 'Anant', 24, 0, '2.0'), inn('Anant', 'Dedu', 22, 1, '2.0')]),
-                m(30, 2, 'Anant', 'Anant won by 2 wickets', [inn('Dedu', 'Anant', 15, 0, '2.0'), inn('Anant', 'Dedu', 19, 0, '1.3')]),
-                m(31, 2, 'Anant', 'Anant won by 9 runs', [inn('Anant', 'Dedu', 30, 0, '2.0'), inn('Dedu', 'Anant', 21, 1, '2.0')]),
-                m(32, 2, 'Anant', 'Anant won by 9 runs', [inn('Anant', 'Dedu', 32, 0, '2.0'), inn('Dedu', 'Anant', 23, 0, '2.0')]),
-                m(33, 2, 'Anant', 'Anant won Super Over (12/0 vs 11/0)', [inn('Anant', 'Dedu', 25, 0, '2.0'), inn('Dedu', 'Anant', 25, 1, '2.0'), inn('Dedu', 'Anant', 11, 0, '1.0'), inn('Anant', 'Dedu', 12, 0, '1.0')]),
-                m(34, 2, 'Dedu', 'Dedu won by 2 runs', [inn('Dedu', 'Anant', 21, 1, '2.0'), inn('Anant', 'Dedu', 19, 1, '2.0')]),
-                m(35, 2, 'Anant', 'Anant won by 2 wickets', [inn('Dedu', 'Anant', 0, 2, '0.5'), inn('Anant', 'Dedu', 1, 0, '0.1')]),
-                m(36, 2, 'Anant', 'Anant won by 1 wicket', [inn('Dedu', 'Anant', 5, 2, '1.1'), inn('Anant', 'Dedu', 6, 1, '0.5')]),
-                m(37, 2, 'Dedu', 'Dedu won by 1 wicket', [inn('Anant', 'Dedu', 30, 1, '2.0'), inn('Dedu', 'Anant', 31, 1, '2.0')]),
-                m(38, 2, 'Anant', 'Anant won by 27 runs', [inn('Anant', 'Dedu', 31, 1, '2.0'), inn('Dedu', 'Anant', 4, 2, '0.3')]),
-                m(39, 2, 'Dedu', 'Dedu won by 18 runs', [inn('Dedu', 'Anant', 22, 1, '2.0'), inn('Anant', 'Dedu', 4, 2, '1.3')]),
-                m(40, 3, 'Anant', 'Anant won by 9 runs', [inn('Anant', 'Dedu', 43, 1, '3.0'), inn('Dedu', 'Anant', 34, 2, '2.4')]),
-                m(41, 3, 'Anant', 'Anant won by 5 runs', [inn('Anant', 'Dedu', 8, 2, '2.1'), inn('Dedu', 'Anant', 3, 2, '1.2')]),
-                m(42, 2, 'Anant', 'Anant won by 2 wickets', [inn('Dedu', 'Anant', 2, 2, '0.4'), inn('Anant', 'Dedu', 7, 0, '0.3')]),
-                m(43, 0, 'Anant', 'Anant won by 49 runs (Test)', [inn('Anant', 'Dedu', 38, 3, '4.2'), inn('Dedu', 'Anant', 27, 3, '6.4'), inn('Anant', 'Dedu', 76, 3, '6.3'), inn('Dedu', 'Anant', 38, 3, '7.0')], true)
-            ];
-        }
-
-        // ---- Tabs ----
-        function switchTab(tab) {
-            document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
-            document.getElementById(`tab-${tab}`).classList.remove('hidden');
-
-            document.querySelectorAll('.tab-btn').forEach((b) => {
-                const active = b.dataset.tab === tab;
-                b.className = `tab-btn py-2 rounded-xl text-xs font-semibold transition-all ${
-                    active
-                        ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
-                }`;
-            });
-
-            if (tab === 'overs') renderOversTab();
-            if (tab === 'stats') renderStatsTab();
-            if (tab === 'history') renderHistoryTab();
-        }
-
-        // ---- Scoring Logic ----
-        function getCurrentInnings() {
-            return currentMatch.innings[currentMatch.currentInningsIndex];
-        }
-
-        function getPlayerTotals(match, playerName, upToIdx = match.innings.length) {
-            let total = 0;
-            for (let i = 0; i < upToIdx; i++) {
-                if (match.innings[i].batting === playerName) total += match.innings[i].runs;
-            }
-            return total;
-        }
-
-        function recordBall({ runs = 0, type = 'run' }) {
-            if (!currentMatch || currentMatch.status === 'finished') return;
-            const inn = getCurrentInnings();
-
-            const prevFreeHit = inn.freeHit;
-            let isLegal = true;
-            let label = String(runs);
-            let addedRuns = runs;
-            let addedExtras = 0;
-            let addedWicket = 0;
-            let nextFreeHit = prevFreeHit;
-
-            if (type === 'wide') {
-                isLegal = false;
-                addedExtras = runs;
-                label = 'Wd';
-            } else if (type === 'noball') {
-                isLegal = false;
-                addedExtras = runs;
-                nextFreeHit = true;
-                label = 'Nb';
-            } else if (type === 'bye') {
-                isLegal = true;
-                addedExtras = runs;
-                nextFreeHit = false;
-                label = `${runs}B`;
-            } else if (type === 'wicket') {
-                if (prevFreeHit) {
-                    showToast('Free Hit! Wicket ignored.');
-                    isLegal = true;
-                    addedRuns = 0;
-                    nextFreeHit = false;
-                    label = '0';
-                } else {
-                    isLegal = true;
-                    addedRuns = 0;
-                    addedWicket = 1;
-                    label = 'W';
-                    nextFreeHit = false;
-                }
-            } else {
-                nextFreeHit = false;
-            }
-
-            inn.runs += addedRuns;
-            inn.extras += addedExtras;
-            inn.wickets += addedWicket;
-            if (isLegal) inn.legalBalls += 1;
-            inn.freeHit = nextFreeHit;
-
-            inn.balls.push({
-                label,
-                type,
-                runs: addedRuns,
-                extras: addedExtras,
-                wicket: addedWicket,
-                legal: isLegal,
-                prevFreeHit,
-                overNumber: Math.floor((isLegal ? inn.legalBalls - 1 : inn.legalBalls) / 6)
-            });
-
-            checkAutoProgressInnings();
-            syncToCloud();
-            renderLiveTab();
-        }
-
-        function undoLastBall() {
-            if (!currentMatch) return;
-            if (currentMatch.status === 'finished') {
-                // Reopen match and remove from history if it was just pushed
-                const idx = matchHistory.findIndex((m) => m.id === currentMatch.id);
-                if (idx !== -1) matchHistory.splice(idx, 1);
-                currentMatch.status = 'live';
-                currentMatch.winner = null;
-                currentMatch.resultText = '';
-            }
-
-            let inn = getCurrentInnings();
-            if (inn.balls.length === 0 && currentMatch.currentInningsIndex > 0) {
-                currentMatch.innings.pop();
-                currentMatch.currentInningsIndex -= 1;
-                inn = getCurrentInnings();
-                inn.declared = false;
-            }
-
-            const last = inn.balls.pop();
-            if (!last) {
-                showToast('Nothing to undo');
-                return;
-            }
-
-            inn.runs -= last.runs;
-            inn.extras -= last.extras;
-            inn.wickets -= last.wicket;
-            if (last.legal) inn.legalBalls = Math.max(0, inn.legalBalls - 1);
-            inn.freeHit = last.prevFreeHit;
-
-            syncToCloud();
-            renderAll();
-        }
-
-        function checkAutoProgressInnings() {
-            const inn = getCurrentInnings();
-            const allOut = inn.wickets >= currentMatch.maxWickets;
-            const oversDone = currentMatch.maxOvers > 0 && inn.legalBalls >= currentMatch.maxOvers * 6;
-            const idx = currentMatch.currentInningsIndex;
-
-            if (!currentMatch.isTest) {
-                if (idx === 1) {
-                    const target = currentMatch.innings[0].runs + 1;
-                    if (inn.runs >= target) {
-                        finishMatch();
-                        return;
-                    }
-                }
-                if (allOut || oversDone) {
-                    if (idx === 0) {
-                        startNextInnings();
-                    } else {
-                        finishMatch();
-                    }
-                }
-            } else {
-                if (idx === 3) {
-                    const oppTotal = getPlayerTotals(currentMatch, inn.bowling, 4);
-                    const batTotal = getPlayerTotals(currentMatch, inn.batting, 4);
-                    if (batTotal > oppTotal) {
-                        finishMatch();
-                        return;
-                    }
-                }
-                if (allOut || oversDone) {
-                    if (idx < 3) {
-                        if (idx === 2) {
-                            const batTotal = getPlayerTotals(currentMatch, inn.batting, 3);
-                            const oppTotal = getPlayerTotals(currentMatch, inn.bowling, 3);
-                            if (batTotal < oppTotal) {
-                                // Check if opponent already batted twice
-                                const oppInningsCount = currentMatch.innings.filter((i) => i.batting === inn.bowling).length;
-                                if (oppInningsCount === 2) {
-                                    finishMatch();
-                                    return;
-                                }
-                            }
-                        }
-                        startNextInnings();
-                    } else {
-                        finishMatch();
-                    }
-                }
-            }
-        }
-
-        function startNextInnings() {
-            const prev = getCurrentInnings();
-            currentMatch.innings.push(createEmptyInnings(prev.bowling, prev.batting));
-            currentMatch.currentInningsIndex += 1;
-            showToast(`${formatOrdinal(currentMatch.currentInningsIndex + 1)} Innings started`);
-        }
-
-        async function confirmEndInnings() {
-            if (!currentMatch || currentMatch.status === 'finished') return;
-            const isLast = (!currentMatch.isTest && currentMatch.currentInningsIndex === 1) ||
-                           (currentMatch.isTest && currentMatch.currentInningsIndex === 3);
-            const ok = await showDialog({
-                title: isLast ? 'Finish Match?' : 'End Innings?',
-                message: isLast
-                    ? 'End this innings and calculate the final result?'
-                    : 'Close the current innings and switch batting sides?',
-                confirmText: isLast ? 'Finish' : 'Next Innings'
-            });
-            if (!ok) return;
-            getCurrentInnings().declared = true;
-            if (isLast) finishMatch();
-            else startNextInnings();
-            syncToCloud();
-            renderAll();
-        }
-
-        function finishMatch() {
-            const p1 = currentMatch.p1;
-            const p2 = currentMatch.p2;
-            const p1Runs = getPlayerTotals(currentMatch, p1);
-            const p2Runs = getPlayerTotals(currentMatch, p2);
-            const lastInn = getCurrentInnings();
-            const wktsLeft = Math.max(0, currentMatch.maxWickets - lastInn.wickets);
-
-            let winner = 'Tie';
-            let resultText = 'Match Tied';
-
-            if (p1Runs > p2Runs) {
-                winner = p1;
-                resultText = (lastInn.batting === p1)
-                    ? `${p1} won by ${wktsLeft} ${wktsLeft === 1 ? 'wicket' : 'wickets'}`
-                    : `${p1} won by ${p1Runs - p2Runs} ${p1Runs - p2Runs === 1 ? 'run' : 'runs'}`;
-            } else if (p2Runs > p1Runs) {
-                winner = p2;
-                resultText = (lastInn.batting === p2)
-                    ? `${p2} won by ${wktsLeft} ${wktsLeft === 1 ? 'wicket' : 'wickets'}`
-                    : `${p2} won by ${p2Runs - p1Runs} ${p2Runs - p1Runs === 1 ? 'run' : 'runs'}`;
-            }
-            if (currentMatch.isTest) resultText += ' (Test)';
-
-            currentMatch.status = 'finished';
-            currentMatch.winner = winner;
-            currentMatch.resultText = resultText;
-
-            const record = {
-                id: currentMatch.id,
-                p1: currentMatch.p1,
-                p2: currentMatch.p2,
-                isTest: currentMatch.isTest,
-                maxOvers: currentMatch.maxOvers,
-                maxWickets: currentMatch.maxWickets,
-                winner,
-                resultText,
-                innings: JSON.parse(JSON.stringify(currentMatch.innings))
-            };
-
-            const existingIdx = matchHistory.findIndex((m) => m.id === record.id);
-            if (existingIdx !== -1) matchHistory[existingIdx] = record;
-            else matchHistory.push(record);
-
-            addKnownPlayer(p1);
-            addKnownPlayer(p2);
-            syncToCloud();
-            renderAll();
-        }
-
-        // ---- Render Live Tab ----
-        function renderLiveTab() {
-            if (!currentMatch) return;
-            const inn = getCurrentInnings();
-            const overMeta = currentMatch.maxOvers > 0 ? `${currentMatch.maxOvers} Overs` : 'Unlimited Overs';
-            const modeMeta = currentMatch.isTest ? 'Test • ' : '';
-            document.getElementById('headerMetaText').textContent = `${modeMeta}${overMeta} • ${currentMatch.maxWickets} Wkts`;
-
-            document.getElementById('inningsBadge').textContent = `${formatOrdinal(currentMatch.currentInningsIndex + 1)} Inn`;
-            document.getElementById('battingTeamName').textContent = inn.batting;
-            document.getElementById('bowlingTeamName').textContent = inn.bowling;
-            document.getElementById('freeHitBadge').classList.toggle('hidden', !inn.freeHit);
-
-            document.getElementById('scoreDisplay').textContent = `${inn.runs}/${inn.wickets}`;
-            document.getElementById('oversDisplay').textContent = formatOvers(inn.legalBalls);
-            document.getElementById('maxOversInline').textContent = currentMatch.maxOvers > 0 ? `/${currentMatch.maxOvers}` : '';
-
-            const crr = inn.legalBalls > 0 ? ((inn.runs / inn.legalBalls) * 6).toFixed(2) : '0.00';
-            document.getElementById('crrDisplay').textContent = crr;
-            document.getElementById('extrasDisplay').textContent = String(inn.extras);
-
-            // Situation Banner
-            const banner = document.getElementById('situationBanner');
-            const sitText = document.getElementById('situationText');
-            const rrrEl = document.getElementById('rrrDisplay');
-            banner.classList.add('hidden');
-            rrrEl.textContent = '';
-
-            if (!currentMatch.isTest && currentMatch.currentInningsIndex === 1 && currentMatch.status === 'live') {
-                const target = currentMatch.innings[0].runs + 1;
-                const need = Math.max(0, target - inn.runs);
-                const ballsLeft = currentMatch.maxOvers > 0 ? Math.max(0, currentMatch.maxOvers * 6 - inn.legalBalls) : null;
-                sitText.textContent = ballsLeft !== null
-                    ? `Target ${target} • Need ${need} off ${ballsLeft} balls`
-                    : `Target ${target} • Need ${need} runs`;
-                if (ballsLeft && ballsLeft > 0) {
-                    rrrEl.textContent = `RRR ${((need / ballsLeft) * 6).toFixed(2)}`;
-                }
-                banner.classList.remove('hidden');
-            } else if (currentMatch.isTest && currentMatch.currentInningsIndex >= 1 && currentMatch.status === 'live') {
-                const batTot = getPlayerTotals(currentMatch, inn.batting);
-                const oppTot = getPlayerTotals(currentMatch, inn.bowling);
-                const diff = batTot - oppTot;
-                if (currentMatch.currentInningsIndex === 3) {
-                    const need = Math.max(0, oppTot - batTot + 1);
-                    sitText.textContent = `Target ${oppTot + 1} • Need ${need} runs to win`;
-                } else {
-                    sitText.textContent = diff > 0
-                        ? `${inn.batting} leads by ${diff} runs`
-                        : diff < 0
-                            ? `${inn.batting} trails by ${Math.abs(diff)} runs`
-                            : 'Scores level';
-                }
-                banner.classList.remove('hidden');
-            }
-
-            // Test Match Innings Strip
-            const strip = document.getElementById('testInningsStrip');
-            if (currentMatch.isTest && currentMatch.innings.length > 1) {
-                strip.classList.remove('hidden');
-                strip.innerHTML = currentMatch.innings.slice(0, -1).map((i, idx) =>
-                    `<span class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-medium">
-                        ${idx + 1}: <b>${escapeHtml(i.batting)}</b> ${i.runs}/${i.wickets} (${formatOvers(i.legalBalls)})
-                    </span>`
-                ).join('');
-            } else {
-                strip.classList.add('hidden');
-            }
-
-            // This Over Balls
-            const overIdx = Math.floor(inn.legalBalls / 6);
-            let currentOverBalls = inn.balls.filter((b) => b.overNumber === overIdx);
-            if (currentOverBalls.length === 0 && inn.balls.length > 0 && inn.legalBalls % 6 === 0) {
-                currentOverBalls = inn.balls.filter((b) => b.overNumber === overIdx - 1);
-            }
-            const ballsEl = document.getElementById('thisOverBalls');
-            if (currentOverBalls.length === 0) {
-                ballsEl.innerHTML = '<span class="text-xs text-slate-400">No balls yet</span>';
-            } else {
-                ballsEl.innerHTML = currentOverBalls.map((b) => {
-                    let cls = 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-100';
-                    if (b.type === 'wicket') cls = 'bg-rose-500 text-white';
-                    else if (b.runs === 4 && b.type === 'run') cls = 'bg-sky-500 text-white';
-                    else if (b.runs === 6 && b.type === 'run') cls = 'bg-emerald-500 text-white';
-                    else if (b.type === 'wide' || b.type === 'noball') cls = 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30';
-                    return `<span class="w-7 h-7 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 ${cls}">${escapeHtml(b.label)}</span>`;
-                }).join('');
-            }
-
-            // Declare vs End label
-            document.getElementById('declareBtnLabel').textContent = currentMatch.isTest ? 'Declare / End' : 'End Innings';
-
-            // Finished card toggle
-            const isFinished = currentMatch.status === 'finished';
-            document.getElementById('scoringPad').classList.toggle('hidden', isFinished);
-            document.getElementById('matchFinishedCard').classList.toggle('hidden', !isFinished);
-            if (isFinished) {
-                document.getElementById('matchFinishedResult').textContent = currentMatch.resultText;
-            }
-        }
-
-        // ---- Render Overs Tab ----
-        function renderOversTab() {
-            const container = document.getElementById('oversBreakdownContainer');
-            if (!currentMatch) return;
-
-            container.innerHTML = currentMatch.innings.map((inn, idx) => {
-                const grouped = {};
-                inn.balls.forEach((b) => {
-                    if (!grouped[b.overNumber]) grouped[b.overNumber] = [];
-                    grouped[b.overNumber].push(b);
-                });
-                const overKeys = Object.keys(grouped).map(Number).sort((a, b) => a - b);
-
-                const oversHtml = overKeys.length === 0
-                    ? '<div class="text-xs text-slate-400 py-2">No balls recorded in this innings.</div>'
-                    : overKeys.map((ov) => {
-                        const balls = grouped[ov];
-                        const overRuns = balls.reduce((s, b) => s + b.runs + b.extras, 0);
-                        const overWkts = balls.reduce((s, b) => s + b.wicket, 0);
-                        return `
-                            <div class="flex items-center justify-between gap-2 py-2 border-t border-slate-100 dark:border-slate-800/70">
-                                <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 w-14 shrink-0">Ov ${ov + 1}</div>
-                                <div class="flex flex-wrap gap-1 flex-1">
-                                    ${balls.map((b) => `<span class="px-1.5 py-0.5 rounded text-[11px] font-bold ${
-                                        b.type === 'wicket' ? 'bg-rose-500 text-white' :
-                                        b.runs === 6 ? 'bg-emerald-500/20 text-emerald-500' :
-                                        b.runs === 4 ? 'bg-sky-500/20 text-sky-500' :
-                                        'bg-slate-100 dark:bg-slate-800'
-                                    }">${escapeHtml(b.label)}</span>`).join('')}
-                                </div>
-                                <div class="text-xs font-bold tabular-nums shrink-0">${overRuns}/${overWkts}</div>
-                            </div>
-                        `;
-                    }).join('');
-
-                return `
-                    <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <span class="text-[11px] font-semibold text-emerald-500 uppercase">${formatOrdinal(idx + 1)} Innings</span>
-                                <h3 class="text-sm font-bold">${escapeHtml(inn.batting)}</h3>
-                            </div>
-                            <div class="text-right">
-                                <div class="text-lg font-extrabold tabular-nums">${inn.runs}/${inn.wickets}</div>
-                                <div class="text-[11px] text-slate-400">${formatOvers(inn.legalBalls)} ov • Ext ${inn.extras}</div>
-                            </div>
-                        </div>
-                        <div>${oversHtml}</div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        // ---- Stats Calculation ----
-        function computePlayerStats(name) {
-            let matches = 0, wins = 0, losses = 0, ties = 0;
-            let runs = 0, ballsFaced = 0, timesOut = 0, highest = 0;
-            let wktsTaken = 0, runsConceded = 0, ballsBowled = 0;
-            let defendWins = 0, chaseWins = 0, superOverWins = 0;
-
-            matchHistory.forEach((m) => {
-                if (m.p1 !== name && m.p2 !== name) return;
-                matches += 1;
-                if (m.winner === name) {
-                    wins += 1;
-                    const rt = (m.resultText || '').toLowerCase();
-                    if (rt.includes('super over')) superOverWins += 1;
-                    else if (rt.includes('wicket')) chaseWins += 1;
-                    else defendWins += 1;
-                } else if (m.winner === 'Tie' || m.winner === 'Draw') {
-                    ties += 1;
-                } else {
-                    losses += 1;
-                }
-
-                (m.innings || []).forEach((inn) => {
-                    if (inn.batting === name) {
-                        runs += inn.runs;
-                        ballsFaced += inn.legalBalls;
-                        timesOut += inn.wickets;
-                        if (inn.runs > highest) highest = inn.runs;
-                    }
-                    if (inn.bowling === name) {
-                        wktsTaken += inn.wickets;
-                        runsConceded += inn.runs;
-                        ballsBowled += inn.legalBalls;
-                    }
-                });
-            });
-
-            const avg = timesOut > 0 ? (runs / timesOut).toFixed(2) : (runs > 0 ? `${runs}*` : '0.00');
-            const sr = ballsFaced > 0 ? ((runs / ballsFaced) * 100).toFixed(1) : '0.0';
-            const econ = ballsBowled > 0 ? ((runsConceded / ballsBowled) * 6).toFixed(2) : '0.00';
-            const winPct = matches > 0 ? Math.round((wins / matches) * 100) : 0;
-
-            return { name, matches, wins, losses, ties, winPct, runs, ballsFaced, timesOut, highest, avg, sr, wktsTaken, runsConceded, ballsBowled, econ, defendWins, chaseWins, superOverWins };
-        }
-
-        // ---- Render Stats & D3 Graphs Tab ----
-        function renderStatsTab() {
-            const players = getAllKnownPlayers();
-            const sel1 = document.getElementById('statsP1Select');
-            const sel2 = document.getElementById('statsP2Select');
-
-            const prev1 = sel1.value;
-            const prev2 = sel2.value;
-            const opts = players.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
-            sel1.innerHTML = opts;
-            sel2.innerHTML = opts;
-
-            if (players.includes(prev1)) sel1.value = prev1;
-            else if (players[0]) sel1.value = players[0];
-
-            if (players.includes(prev2) && prev2 !== sel1.value) sel2.value = prev2;
-            else if (players[1]) sel2.value = players[1] === sel1.value ? players[0] : players[1];
-
-            const p1 = sel1.value;
-            const p2 = sel2.value;
-            const isDark = document.documentElement.classList.contains('dark');
-            const textColor = isDark ? '#94a3b8' : '#64748b';
-            const gridColor = isDark ? '#1e293b' : '#e2e8f0';
-            const c1 = '#10b981'; // Emerald
-            const c2 = '#38bdf8'; // Sky
-
-            if (!p1 || !p2) {
-                document.getElementById('statsKpiGrid').innerHTML = '';
-                document.getElementById('chartCumulative').innerHTML = '<div class="h-full flex items-center justify-center text-xs text-slate-400">Add matches to see graphs.</div>';
-                document.getElementById('chartRuns').innerHTML = '';
-                document.getElementById('chartDonut').innerHTML = '';
-                document.getElementById('victoryBreakdown').innerHTML = '';
-                return;
-            }
-
-            const h2h = matchHistory.filter((m) => (m.p1 === p1 && m.p2 === p2) || (m.p1 === p2 && m.p2 === p1));
-            const s1 = computePlayerStats(p1);
-            const s2 = computePlayerStats(p2);
-
-            const p1H2HWins = h2h.filter((m) => m.winner === p1).length;
-            const p2H2HWins = h2h.filter((m) => m.winner === p2).length;
-            const p1WinPct = h2h.length ? Math.round((p1H2HWins / h2h.length) * 100) : 0;
-            const p2WinPct = h2h.length ? Math.round((p2H2HWins / h2h.length) * 100) : 0;
-
-            document.getElementById('statsKpiGrid').innerHTML = `
-                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3">
-                    <div class="text-[11px] text-slate-400">Matches</div>
-                    <div class="text-xl font-extrabold tabular-nums">${h2h.length}</div>
-                </div>
-                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3">
-                    <div class="text-[11px] text-emerald-500 font-semibold truncate">${escapeHtml(p1)} Win %</div>
-                    <div class="text-xl font-extrabold tabular-nums">${p1WinPct}%</div>
-                </div>
-                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3">
-                    <div class="text-[11px] text-sky-500 font-semibold truncate">${escapeHtml(p2)} Win %</div>
-                    <div class="text-xl font-extrabold tabular-nums">${p2WinPct}%</div>
-                </div>
-                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3">
-                    <div class="text-[11px] text-slate-400">Total Runs</div>
-                    <div class="text-xl font-extrabold tabular-nums">${s1.runs + s2.runs}</div>
-                </div>
-            `;
-
-            document.getElementById('cumLegend').innerHTML = `
-                <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></i>${escapeHtml(p1)}</span>
-                <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></i>${escapeHtml(p2)}</span>
-            `;
-
-            // 1. Cumulative Wins Line Chart
-            const cumEl = document.getElementById('chartCumulative');
-            cumEl.innerHTML = '';
-            if (h2h.length === 0) {
-                cumEl.innerHTML = '<div class="h-full flex items-center justify-center text-xs text-slate-400">No head-to-head matches yet.</div>';
-            } else {
-                let w1 = 0, w2 = 0;
-                const seriesData = [{ idx: 0, w1: 0, w2: 0 }];
-                h2h.forEach((m, i) => {
-                    if (m.winner === p1) w1++;
-                    if (m.winner === p2) w2++;
-                    seriesData.push({ idx: i + 1, w1, w2 });
-                });
-
-                const width = Math.max(260, cumEl.clientWidth || 320);
-                const height = 200;
-                const margin = { top: 10, right: 14, bottom: 24, left: 28 };
-                const svg = d3.select(cumEl).append('svg').attr('viewBox', `0 0 ${width} ${height}`).attr('class', 'w-full h-full');
-                const x = d3.scaleLinear().domain([0, h2h.length]).range([margin.left, width - margin.right]);
-                const y = d3.scaleLinear().domain([0, Math.max(w1, w2, 1) + 1]).nice().range([height - margin.bottom, margin.top]);
-
-                svg.append('g').attr('transform', `translate(${margin.left},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(width - margin.left - margin.right))).call((g) => g.select('.domain').remove()).call((g) => g.selectAll('.tick line').attr('stroke', gridColor)).call((g) => g.selectAll('text').attr('fill', textColor).style('font-size', '10px'));
-                svg.append('g').attr('transform', `translate(0,${height - margin.bottom})`).call(d3.axisBottom(x).ticks(Math.min(h2h.length, 6))).call((g) => g.select('.domain').attr('stroke', gridColor)).call((g) => g.selectAll('text').attr('fill', textColor).style('font-size', '10px'));
-
-                const line1 = d3.line().x((d) => x(d.idx)).y((d) => y(d.w1)).curve(d3.curveMonotoneX);
-                const line2 = d3.line().x((d) => x(d.idx)).y((d) => y(d.w2)).curve(d3.curveMonotoneX);
-
-                svg.append('path').datum(seriesData).attr('fill', 'none').attr('stroke', c1).attr('stroke-width', 2.5).attr('d', line1);
-                svg.append('path').datum(seriesData).attr('fill', 'none').attr('stroke', c2).attr('stroke-width', 2.5).attr('d', line2);
-            }
-
-            // 2. Runs Per Match Bar Chart (Last 15)
-            const runsEl = document.getElementById('chartRuns');
-            runsEl.innerHTML = '';
-            const last15 = h2h.slice(-15);
-            if (last15.length === 0) {
-                runsEl.innerHTML = '<div class="h-full flex items-center justify-center text-xs text-slate-400">No matches yet.</div>';
-            } else {
-                const barData = last15.map((m, i) => ({
-                    label: `#${h2h.length - last15.length + i + 1}`,
-                    r1: (m.innings || []).filter((inn) => inn.batting === p1).reduce((s, inn) => s + inn.runs, 0),
-                    r2: (m.innings || []).filter((inn) => inn.batting === p2).reduce((s, inn) => s + inn.runs, 0)
-                }));
-                const width = Math.max(260, runsEl.clientWidth || 320);
-                const height = 200;
-                const margin = { top: 10, right: 10, bottom: 26, left: 28 };
-                const svg = d3.select(runsEl).append('svg').attr('viewBox', `0 0 ${width} ${height}`).attr('class', 'w-full h-full');
-                const x0 = d3.scaleBand().domain(barData.map((d) => d.label)).range([margin.left, width - margin.right]).padding(0.25);
-                const x1 = d3.scaleBand().domain(['r1', 'r2']).range([0, x0.bandwidth()]).padding(0.08);
-                const maxR = d3.max(barData, (d) => Math.max(d.r1, d.r2)) || 10;
-                const y = d3.scaleLinear().domain([0, maxR]).nice().range([height - margin.bottom, margin.top]);
-
-                svg.append('g').attr('transform', `translate(${margin.left},0)`).call(d3.axisLeft(y).ticks(4).tickSize(-(width - margin.left - margin.right))).call((g) => g.select('.domain').remove()).call((g) => g.selectAll('.tick line').attr('stroke', gridColor)).call((g) => g.selectAll('text').attr('fill', textColor).style('font-size', '10px'));
-                svg.append('g').attr('transform', `translate(0,${height - margin.bottom})`).call(d3.axisBottom(x0)).call((g) => g.select('.domain').attr('stroke', gridColor)).call((g) => g.selectAll('text').attr('fill', textColor).style('font-size', '9px'));
-
-                const grp = svg.selectAll('.grp').data(barData).enter().append('g').attr('transform', (d) => `translate(${x0(d.label)},0)`);
-                grp.append('rect').attr('x', x1('r1')).attr('y', (d) => y(d.r1)).attr('width', x1.bandwidth()).attr('height', (d) => y(0) - y(d.r1)).attr('rx', 2).attr('fill', c1);
-                grp.append('rect').attr('x', x1('r2')).attr('y', (d) => y(d.r2)).attr('width', x1.bandwidth()).attr('height', (d) => y(0) - y(d.r2)).attr('rx', 2).attr('fill', c2);
-            }
-
-            // 3. Win Share Donut
-            const donutEl = document.getElementById('chartDonut');
-            donutEl.innerHTML = '';
-            const totalWins = p1H2HWins + p2H2HWins;
-            if (totalWins === 0) {
-                donutEl.innerHTML = '<div class="text-xs text-slate-400">No decisive wins yet.</div>';
-            } else {
-                const size = 160;
-                const radius = 68;
-                const svg = d3.select(donutEl).append('svg').attr('width', size).attr('height', size).append('g').attr('transform', `translate(${size / 2},${size / 2})`);
-                const pie = d3.pie().value((d) => d.val).sort(null);
-                const arc = d3.arc().innerRadius(42).outerRadius(radius).cornerRadius(4);
-                svg.selectAll('path').data(pie([{ val: p1H2HWins, color: c1 }, { val: p2H2HWins, color: c2 }])).enter().append('path').attr('d', arc).attr('fill', (d) => d.data.color);
-                svg.append('text').attr('text-anchor', 'middle').attr('dy', '-0.1em').attr('fill', isDark ? '#f8fafc' : '#0f172a').style('font-size', '16px').style('font-weight', '800').text(`${p1H2HWins}-${p2H2HWins}`);
-                svg.append('text').attr('text-anchor', 'middle').attr('dy', '1.3em').attr('fill', textColor).style('font-size', '10px').text('Head to Head');
-            }
-
-            // 4. Victory Method Breakdown
-            document.getElementById('victoryBreakdown').innerHTML = [s1, s2].map((s, idx) => `
-                <div class="space-y-1">
-                    <div class="flex justify-between text-xs font-semibold">
-                        <span class="${idx === 0 ? 'text-emerald-500' : 'text-sky-500'}">${escapeHtml(s.name)}</span>
-                        <span class="text-slate-400">${s.wins} wins</span>
-                    </div>
-                    <div class="grid grid-cols-3 gap-1.5 text-center">
-                        <div class="rounded-xl bg-slate-100 dark:bg-slate-800/70 py-1.5"><div class="text-xs font-bold">${s.defendWins}</div><div class="text-[10px] text-slate-400">Defending</div></div>
-                        <div class="rounded-xl bg-slate-100 dark:bg-slate-800/70 py-1.5"><div class="text-xs font-bold">${s.chaseWins}</div><div class="text-[10px] text-slate-400">Chasing</div></div>
-                        <div class="rounded-xl bg-slate-100 dark:bg-slate-800/70 py-1.5"><div class="text-xs font-bold">${s.superOverWins}</div><div class="text-[10px] text-slate-400">Super Ov</div></div>
-                    </div>
-                </div>
-            `).join('');
-
-            // 5. Career Comparison Table
-            document.getElementById('comparisonHead').innerHTML = `
-                <tr>
-                    <th class="text-left py-2 font-semibold">Metric</th>
-                    <th class="text-right py-2 font-semibold text-emerald-500">${escapeHtml(p1)}</th>
-                    <th class="text-right py-2 font-semibold text-sky-500">${escapeHtml(p2)}</th>
-                </tr>
-            `;
-            const rows = [
-                ['Total Runs', s1.runs, s2.runs],
-                ['Batting Average', s1.avg, s2.avg],
-                ['Strike Rate', s1.sr, s2.sr],
-                ['Highest Score', s1.highest, s2.highest],
-                ['Wickets Taken', s1.wktsTaken, s2.wktsTaken],
-                ['Bowling Economy', s1.econ, s2.econ]
-            ];
-            document.getElementById('comparisonBody').innerHTML = rows.map(([label, v1, v2]) => `
-                <tr>
-                    <td class="py-2 text-slate-500 dark:text-slate-400">${label}</td>
-                    <td class="py-2 text-right font-bold tabular-nums">${v1}</td>
-                    <td class="py-2 text-right font-bold tabular-nums">${v2}</td>
-                </tr>
-            `).join('');
-        }
-
-        // ---- Render History Tab ----
-        function renderHistoryTab() {
-            const knownPlayers = getAllKnownPlayers();
-            const leaderboard = knownPlayers
-                .map((p) => computePlayerStats(p))
-                .sort((a, b) => b.wins - a.wins || b.runs - a.runs || b.matches - a.matches);
-
-            // Head-to-Head Card
-            const h2hEl = document.getElementById('h2hCard');
-            if (leaderboard.length >= 2) {
-                const a = leaderboard[0];
-                const b = leaderboard[1];
-                h2hEl.innerHTML = `
-                    <div class="flex items-center justify-between text-center">
-                        <div class="flex-1 min-w-0">
-                            <div class="text-xs font-semibold text-emerald-500 truncate">${escapeHtml(a.name)}</div>
-                            <div class="text-3xl font-extrabold tabular-nums">${a.wins}</div>
-                            <div class="text-[11px] text-slate-400">${a.runs} runs</div>
-                        </div>
-                        <div class="px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Series</div>
-                        <div class="flex-1 min-w-0">
-                            <div class="text-xs font-semibold text-sky-500 truncate">${escapeHtml(b.name)}</div>
-                            <div class="text-3xl font-extrabold tabular-nums">${b.wins}</div>
-                            <div class="text-[11px] text-slate-400">${b.runs} runs</div>
-                        </div>
-                    </div>
-                `;
-            } else {
-                h2hEl.innerHTML = '<div class="text-xs text-center text-slate-400 py-2">No series data yet.</div>';
-            }
-
-            // Standings List
-            document.getElementById('playerCountLabel').textContent = `${leaderboard.length} players`;
-            const standingsEl = document.getElementById('standingsList');
-            if (leaderboard.length === 0) {
-                standingsEl.innerHTML = '<div class="text-xs text-slate-400 py-3 text-center">No players saved.</div>';
-            } else {
-                standingsEl.innerHTML = leaderboard.map((s) => `
-                    <div class="flex items-center justify-between py-2.5 gap-2">
-                        <div class="min-w-0">
-                            <div class="text-sm font-bold truncate">${escapeHtml(s.name)}</div>
-                            <div class="text-[11px] text-slate-400">${s.matches}M • ${s.wins}W • ${s.runs} runs</div>
-                        </div>
-                        <button onclick="confirmRemovePlayer('${escapeHtml(s.name).replace(/'/g, "\\'")}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors" title="Remove player">
-                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
-                        </button>
-                    </div>
-                `).join('');
-            }
-
-            // Previous Matches List
-            document.getElementById('matchCountLabel').textContent = `${matchHistory.length} matches`;
-            const listEl = document.getElementById('matchHistoryList');
-            if (matchHistory.length === 0) {
-                listEl.innerHTML = '<div class="text-xs text-slate-400 py-4 text-center">No previous matches logged.</div>';
-            } else {
-                listEl.innerHTML = [...matchHistory].reverse().map((m) => {
-                    const overLabel = m.isTest ? 'Test' : (m.maxOvers > 0 ? `${m.maxOvers} Ov` : 'Unlimited');
-                    const i1 = m.innings[0];
-                    const i2 = m.innings[1];
-                    const summary = i1 && i2 ? `${i1.batting} ${i1.runs}/${i1.wickets} vs ${i2.batting} ${i2.runs}/${i2.wickets}` : '';
-                    return `
-                        <div class="flex items-center justify-between py-2.5 gap-2">
-                            <button onclick="openViewMatchModal('${escapeHtml(m.id)}')" class="flex-1 text-left min-w-0 hover:opacity-80 transition-opacity">
-                                <div class="flex items-center gap-1.5">
-                                    <span class="text-xs font-bold truncate">${escapeHtml(m.resultText || `${m.p1} vs ${m.p2}`)}</span>
-                                    <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 shrink-0">${overLabel}</span>
-                                </div>
-                                <div class="text-[11px] text-slate-400 truncate mt-0.5">${escapeHtml(summary)}</div>
-                            </button>
-                            <button onclick="confirmDeleteMatch('${escapeHtml(m.id)}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 shrink-0" title="Delete match">
-                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
-                            </button>
-                        </div>
-                    `;
-                }).join('');
-            }
-        }
-
-        function renderAll() {
-            renderLiveTab();
-            if (!document.getElementById('tab-overs').classList.contains('hidden')) renderOversTab();
-            if (!document.getElementById('tab-stats').classList.contains('hidden')) renderStatsTab();
-            if (!document.getElementById('tab-history').classList.contains('hidden')) renderHistoryTab();
-        }
-
-        // ---- Modal Actions ----
-        function setSetupFormat(isTest) {
-            setupIsTest = isTest;
-            const lim = document.getElementById('fmtLimitedBtn');
-            const tst = document.getElementById('fmtTestBtn');
-            const active = 'border-emerald-500 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400';
-            const idle = 'border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400';
-            lim.className = `py-2 rounded-xl text-xs font-semibold border transition-colors ${!isTest ? active : idle}`;
-            tst.className = `py-2 rounded-xl text-xs font-semibold border transition-colors ${isTest ? active : idle}`;
-            if (isTest && Number(document.getElementById('setupOvers').value) === 2) {
-                document.getElementById('setupOvers').value = 0;
-            }
-        }
-
-        function renderModalPlayerChips() {
-            const container = document.getElementById('modalPlayersChips');
-            if (savedPlayers.length === 0) {
-                container.innerHTML = '<span class="text-xs text-slate-400">No saved players yet.</span>';
-                return;
-            }
-            container.innerHTML = savedPlayers.map((p) => `
-                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-medium">
-                    <button type="button" onclick="pickPlayerForSetup('${escapeHtml(p).replace(/'/g, "\\'")}')">${escapeHtml(p)}</button>
-                    <button type="button" onclick="confirmRemovePlayer('${escapeHtml(p).replace(/'/g, "\\'")}')" class="text-slate-400 hover:text-rose-500 text-[10px]">✕</button>
-                </span>
-            `).join('');
-        }
-
-        function pickPlayerForSetup(name) {
-            if (nextQuickFillSlot === 1) {
-                document.getElementById('setupP1').value = name;
-                nextQuickFillSlot = 2;
-            } else {
-                document.getElementById('setupP2').value = name;
-                nextQuickFillSlot = 1;
-            }
-        }
-
-        function addPlayerFromModal() {
-            const inp = document.getElementById('quickAddPlayerInput');
-            const name = inp.value.trim();
-            if (!name) return;
-            addKnownPlayer(name);
-            inp.value = '';
-            renderModalPlayerChips();
-            syncToCloud();
-        }
-
-        function openNewMatchModal() {
-            document.getElementById('setupP1').value = currentMatch?.p1 || savedPlayers[0] || 'Player 1';
-            document.getElementById('setupP2').value = currentMatch?.p2 || savedPlayers[1] || 'Player 2';
-            document.getElementById('setupOvers').value = currentMatch?.maxOvers ?? 2;
-            document.getElementById('setupWickets').value = currentMatch?.maxWickets ?? 2;
-            setSetupFormat(!!currentMatch?.isTest);
-            renderModalPlayerChips();
-            document.getElementById('newMatchModal').classList.remove('hidden');
-        }
-
-        function startNewMatch() {
-            const p1 = document.getElementById('setupP1').value.trim() || 'Player 1';
-            const p2 = document.getElementById('setupP2').value.trim() || 'Player 2';
-            const maxOvers = Math.max(0, parseInt(document.getElementById('setupOvers').value, 10) || 0);
-            const maxWickets = Math.max(1, Math.min(10, parseInt(document.getElementById('setupWickets').value, 10) || 2));
-            addKnownPlayer(p1);
-            addKnownPlayer(p2);
-            currentMatch = createDefaultMatch(p1, p2, maxOvers, maxWickets, setupIsTest);
-            closeModal('newMatchModal');
-            switchTab('live');
-            syncToCloud();
-            renderAll();
-            showToast('Match started');
-        }
-
-        function openEditOversModal() {
-            if (!currentMatch) return;
-            document.getElementById('editOversInput').value = currentMatch.maxOvers;
-            document.getElementById('editOversModal').classList.remove('hidden');
-        }
-
-        function applyMidMatchOvers() {
-            if (!currentMatch) return;
-            currentMatch.maxOvers = Math.max(0, parseInt(document.getElementById('editOversInput').value, 10) || 0);
-            closeModal('editOversModal');
-            syncToCloud();
-            renderLiveTab();
-            showToast('Overs updated');
-        }
-
-        function openPastMatchModal() {
-            document.getElementById('pastP1').value = savedPlayers[0] || '';
-            document.getElementById('pastP2').value = savedPlayers[1] || '';
-            document.getElementById('pastTotalOvers').value = '';
-            document.getElementById('pastIsTest').checked = false;
-            document.getElementById('pastMatchModal').classList.remove('hidden');
-        }
-
-        function savePastMatch() {
-            const p1 = document.getElementById('pastP1').value.trim();
-            const p2 = document.getElementById('pastP2').value.trim();
-            if (!p1 || !p2) {
-                showToast('Enter both player names');
-                return;
-            }
-            const rawOv = document.getElementById('pastTotalOvers').value.trim();
-            const maxOvers = rawOv === '' ? 0 : Math.max(0, parseInt(rawOv, 10) || 0);
-            const isTest = document.getElementById('pastIsTest').checked;
-
-            const r1 = Math.max(0, parseInt(document.getElementById('pastP1Runs').value, 10) || 0);
-            const w1 = Math.max(0, parseInt(document.getElementById('pastP1Wkts').value, 10) || 0);
-            const b1 = parseOversToBalls(document.getElementById('pastP1Overs').value);
-
-            const r2 = Math.max(0, parseInt(document.getElementById('pastP2Runs').value, 10) || 0);
-            const w2 = Math.max(0, parseInt(document.getElementById('pastP2Wkts').value, 10) || 0);
-            const b2 = parseOversToBalls(document.getElementById('pastP2Overs').value);
-
-            let winner = 'Tie';
-            let resultText = 'Match Tied';
-            if (r1 > r2) {
-                winner = p1;
-                resultText = `${p1} won by ${r1 - r2} ${r1 - r2 === 1 ? 'run' : 'runs'}`;
-            } else if (r2 > r1) {
-                winner = p2;
-                resultText = `${p2} won`;
-            }
-            if (isTest) resultText += ' (Test)';
-
-            matchHistory.push({
-                id: `past_${Date.now()}`,
-                p1,
-                p2,
-                isTest,
-                maxOvers,
-                maxWickets: Math.max(w1, w2, 2),
-                winner,
-                resultText,
-                innings: [
-                    { batting: p1, bowling: p2, runs: r1, wickets: w1, legalBalls: b1, extras: 0, freeHit: false, declared: false, balls: [] },
-                    { batting: p2, bowling: p1, runs: r2, wickets: w2, legalBalls: b2, extras: 0, freeHit: false, declared: false, balls: [] }
-                ]
-            });
-
-            addKnownPlayer(p1);
-            addKnownPlayer(p2);
-            closeModal('pastMatchModal');
-            syncToCloud();
-            renderAll();
-            showToast('Previous match added');
-        }
-
-        function openViewMatchModal(id) {
-            const m = matchHistory.find((x) => x.id === id);
-            if (!m) return;
-            const overLabel = m.isTest ? 'Test Match' : (m.maxOvers > 0 ? `${m.maxOvers} Overs` : 'Unlimited Overs');
-            document.getElementById('viewMatchTitle').textContent = `${m.p1} vs ${m.p2}`;
-            document.getElementById('viewMatchBody').innerHTML = `
-                <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-3 text-center">
-                    <div class="text-xs font-bold text-emerald-600 dark:text-emerald-400">${escapeHtml(m.resultText)}</div>
-                    <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${overLabel}</div>
-                </div>
-                <div class="space-y-2">
-                    ${(m.innings || []).map((inn, idx) => `
-                        <div class="flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/70">
-                            <div>
-                                <div class="text-[10px] uppercase text-slate-400 font-semibold">${formatOrdinal(idx + 1)} Innings</div>
-                                <div class="font-bold">${escapeHtml(inn.batting)}</div>
-                            </div>
-                            <div class="text-right tabular-nums">
-                                <div class="font-extrabold">${inn.runs}/${inn.wickets}</div>
-                                <div class="text-[11px] text-slate-400">${formatOvers(inn.legalBalls)} ov</div>
-                            </div>
-                        </div>
-                    `).join('')}
-                </div>
-            `;
-            document.getElementById('viewMatchDeleteBtn').onclick = () => {
-                closeModal('viewMatchModal');
-                confirmDeleteMatch(id);
-            };
-            document.getElementById('viewMatchModal').classList.remove('hidden');
-        }
-
-        async function confirmDeleteMatch(id) {
-            const ok = await showDialog({
-                title: 'Delete Match?',
-                message: 'This match will be permanently removed from your history and stats.',
-                confirmText: 'Delete',
-                danger: true
-            });
-            if (!ok) return;
-            matchHistory = matchHistory.filter((m) => m.id !== id);
-            syncToCloud();
-            renderAll();
-            showToast('Match deleted');
-        }
-
-        async function confirmRemovePlayer(name) {
-            const hasMatches = matchHistory.some((m) => m.p1 === name || m.p2 === name);
-            const ok = await showDialog({
-                title: `Remove ${name}?`,
-                message: hasMatches
-                    ? `Removing ${name} will also delete all recorded matches involving ${name}.`
-                    : `Remove ${name} from your saved players roster?`,
-                confirmText: 'Remove',
-                danger: true
-            });
-            if (!ok) return;
-            savedPlayers = savedPlayers.filter((p) => p !== name);
-            if (hasMatches) {
-                matchHistory = matchHistory.filter((m) => m.p1 !== name && m.p2 !== name);
-            }
-            renderModalPlayerChips();
-            syncToCloud();
-            renderAll();
-            showToast(`Removed ${name}`);
-        }
-
-        async function confirmResetAllData() {
-            const ok = await showDialog({
-                title: 'Reset All Data?',
-                message: 'This will permanently clear the active match, all match history, and all saved players.',
-                confirmText: 'Reset Everything',
-                danger: true
-            });
-            if (!ok) return;
-            matchHistory = [];
-            savedPlayers = [];
-            currentMatch = createDefaultMatch('Player 1', 'Player 2', 2, 2, false);
-            syncToCloud();
-            renderAll();
-            showToast('All data reset');
-        }
-
-        // ---- Export / Import JSON ----
-        function exportAllData() {
-            const blob = new Blob([JSON.stringify({ savedPlayers, matchHistory, currentMatch }, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'crease_cricket_backup.json';
-            a.click();
-            URL.revokeObjectURL(url);
-            showToast('Backup exported');
-        }
-
-        function importAllData(event) {
-            const file = event.target.files?.[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = async (e) => {
-                try {
-                    const parsed = JSON.parse(e.target.result);
-                    if (Array.isArray(parsed.matchHistory)) matchHistory = parsed.matchHistory;
-                    if (Array.isArray(parsed.savedPlayers)) savedPlayers = parsed.savedPlayers;
-                    if (parsed.currentMatch) currentMatch = parsed.currentMatch;
-                    syncToCloud();
-                    renderAll();
-                    showToast('Backup imported');
-                } catch (err) {
-                    await showDialog({ title: 'Import Failed', message: 'Invalid JSON backup file.', showCancel: false });
-                }
-            };
-            reader.readAsText(file);
-            event.target.value = '';
-        }
-
-        // ---- Auth Modal Handlers ----
-        function openAuthModal() {
-            document.getElementById('authErrorMsg').classList.add('hidden');
-            document.getElementById('authConfigHint').classList.toggle('hidden', !!window.cloudSync?.configured);
-            window.updateAuthUI(window.cloudSync?.user || null);
-            document.getElementById('authModal').classList.remove('hidden');
-        }
-
-        window.updateAuthUI = function(user) {
-            const dot = document.getElementById('authStatusDot');
-            const lbl = document.getElementById('authBtnLabel');
-            const outView = document.getElementById('authSignedOutView');
-            const inView = document.getElementById('authSignedInView');
-
-            if (user && !user.isAnonymous) {
-                dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-                lbl.textContent = 'Synced';
-                outView.classList.add('hidden');
-                inView.classList.remove('hidden');
-                document.getElementById('authUserEmail').textContent = user.email || 'Connected Account';
-                document.getElementById('authUserId').textContent = `UID: ${user.uid}`;
-            } else if (user && user.isAnonymous) {
-                dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-                lbl.textContent = 'Sign In';
-                outView.classList.remove('hidden');
-                inView.classList.add('hidden');
-            } else {
-                dot.className = 'w-2 h-2 rounded-full bg-amber-400';
-                lbl.textContent = 'Sign In';
-                outView.classList.remove('hidden');
-                inView.classList.add('hidden');
-            }
-        };
-
-        function showAuthError(msg) {
-            const el = document.getElementById('authErrorMsg');
-            el.textContent = msg;
-            el.classList.remove('hidden');
-        }
-
-        async function handleEmailSignIn() {
-            const email = document.getElementById('authEmail').value.trim();
-            const pw = document.getElementById('authPassword').value;
-            try {
-                await window.cloudSync.emailSignIn(email, pw);
-                closeModal('authModal');
-                showToast('Signed in & syncing');
-            } catch (err) {
-                showAuthError(err.message);
-            }
-        }
-
-        async function handleEmailSignUp() {
-            const email = document.getElementById('authEmail').value.trim();
-            const pw = document.getElementById('authPassword').value;
-            try {
-                await window.cloudSync.emailSignUp(email, pw);
-                syncToCloud();
-                closeModal('authModal');
-                showToast('Account created');
-            } catch (err) {
-                showAuthError(err.message);
-            }
-        }
-
-        async function handleGoogleSignIn() {
-            try {
-                await window.cloudSync.googleSignIn();
-                closeModal('authModal');
-                showToast('Signed in with Google');
-            } catch (err) {
-                showAuthError(err.message);
-            }
-        }
-
-        async function handlePasswordReset() {
-            const email = document.getElementById('authEmail').value.trim();
-            if (!email) return showAuthError('Enter your email first.');
-            try {
-                await window.cloudSync.resetPassword(email);
-                showToast('Password reset email sent');
-            } catch (err) {
-                showAuthError(err.message);
-            }
-        }
-
-        async function handleSignOut() {
-            await window.cloudSync.signOut();
-            closeModal('authModal');
-            showToast('Signed out');
-        }
-
-        // ---- App Bootstrap ----
-        window.onload = function() {
-            if (!currentMatch) {
-                currentMatch = createDefaultMatch('Anant', 'Dedu', 2, 2, false);
-            }
-            if (!hasLoadedRemoteState && !hasUserModifiedState && matchHistory.length === 0) {
-                matchHistory = buildInitialMatches();
-            }
-            switchTab('live');
-            renderAll();
-        };
-    </script>
+    <div class="card">
+      <h3>Head to head</h3>
+      <div class="split"><i style="width:${pct(wa)}%"></i><i class="t" style="width:${pct(ties)}%"></i><i class="b" style="width:${pct(wb)}%"></i></div>
+      <div class="legend"><span class="pa"><i style="background:var(--grass)"></i>${esc(pa)}</span><span class="pb"><i style="background:var(--four)"></i>${esc(pb)}</span></div>
+      <p class="sub" style="margin-top:10px">${esc(streak)}</p>
+      <div class="form" aria-label="Recent results for ${esc(pa)}">${form}</div>
+      <p class="sub" style="margin-top:6px;font-size:12px">Last 10, from ${esc(pa)}’s side</p>
+    </div>
+    <div class="card chart"><h3 style="margin-bottom:8px">Wins over time</h3>${h2h.length ? lineChart(cum, 'a', 'b') : '<div class="empty">No matches between these two yet.</div>'}</div>
+    <div class="card chart"><h3 style="margin-bottom:8px">Runs per match</h3>${bars.length ? barChart(bars) : '<div class="empty">No matches yet.</div>'}
+      <div class="legend"><span class="pa"><i style="background:var(--grass)"></i>${esc(pa)}</span><span class="pb"><i style="background:var(--four)"></i>${esc(pb)}</span></div></div>
+    <div class="card"><h3>How they win</h3>${how(sa)}${how(sb)}</div>
+    <div class="card"><h3 style="margin-bottom:6px">Career</h3><table><thead><tr><th></th><th class="pa">${esc(pa)}</th><th class="pb">${esc(pb)}</th></tr></thead>
+      <tbody>${rows.map(([l, x, y]) => `<tr><td>${l}</td><td class="num">${x}</td><td class="num">${y}</td></tr>`).join('')}</tbody></table>
+      <p class="sub" style="margin-top:8px;font-size:12px">Super overs are not counted in batting and bowling figures.</p></div>`;
+}
+
+/* ---------------- History ---------------- */
+const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>';
+function renderHistory() {
+  const board = allPlayers().map(playerStats).sort((a, b) => b.wins - a.wins || b.runs - a.runs);
+  $('seriesCard').innerHTML = board.length >= 2
+    ? `<div class="series"><div><div class="n pa">${esc(board[0].name)}</div><div class="w num">${board[0].wins}</div><div class="m num">${board[0].runs} runs</div></div><div class="sub" style="font-weight:700">Series</div><div><div class="n pb">${esc(board[1].name)}</div><div class="w num">${board[1].wins}</div><div class="m num">${board[1].runs} runs</div></div></div>`
+    : '<div class="empty">Add two players to start a series.</div>';
+  $('playerCount').textContent = plural(board.length, 'player', 'players');
+  $('playerList').innerHTML = board.length ? board.map((s) => `<div class="item"><div class="main"><div class="t">${esc(s.name)}</div><div class="s num">${s.matches} played · ${s.wins} won · ${s.runs} runs</div></div><button class="x-btn" data-act="removePlayer" data-arg="${esc(s.name)}" aria-label="Remove ${esc(s.name)}">${TRASH}</button></div>`).join('') : '<div class="empty">No players saved.</div>';
+  $('matchCount').textContent = plural(S.matchHistory.length, 'match', 'matches');
+  $('matchList').innerHTML = S.matchHistory.length ? [...S.matchHistory].reverse().map((m) => {
+    const main = (m.innings || []).filter((i) => !i.so);
+    const sum = main.length >= 2 ? `${esc(main[0].batting)} ${main[0].runs}/${main[0].wickets} · ${esc(main[1].batting)} ${main[1].runs}/${main[1].wickets}` : '';
+    const tag = m.isTest ? 'Test' : m.maxOvers > 0 ? `${m.maxOvers} ov` : 'Unltd';
+    return `<div class="item"><button class="main" data-act="viewMatch" data-arg="${esc(m.id)}"><div class="t">${esc(m.resultText || `${m.p1} vs ${m.p2}`)}</div><div class="s num">${sum}</div></button><span class="tagsm">${tag}</span><button class="x-btn" data-act="deleteMatch" data-arg="${esc(m.id)}" aria-label="Delete match">${TRASH}</button></div>`;
+  }).join('') : '<div class="empty">No matches yet. Start one on the Score tab.</div>';
+}
+
+function renderAll() {
+  renderLive();
+  if (activeTab === 'overs') renderOvers();
+  if (activeTab === 'stats') renderStats();
+  if (activeTab === 'history') renderHistory();
+}
+function switchTab(t) {
+  activeTab = t;
+  ['live', 'overs', 'stats', 'history'].forEach((k) => ($(`tab-${k}`).hidden = k !== t));
+  document.querySelectorAll('.nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+  window.scrollTo({ top: 0 });
+  renderAll();
+}
+
+/* ---------------- Sheets & actions ---------------- */
+function renderChips() {
+  const c = $('chips');
+  c.innerHTML = S.savedPlayers.length ? S.savedPlayers.map((p) => `<span class="pchip"><button type="button" data-act="pickPlayer" data-arg="${esc(p)}">${esc(p)}</button><button type="button" data-act="removePlayer" data-arg="${esc(p)}" aria-label="Remove ${esc(p)}">✕</button></span>`).join('') : '<span class="sub">No saved players yet.</span>';
+}
+function setFmt(test) {
+  setupTest = test;
+  document.querySelectorAll('#fmtSeg button').forEach((b) => b.classList.toggle('on', (b.dataset.arg === 'test') === test));
+  if (test && Number($('setOvers').value) === 2) $('setOvers').value = 0;
+}
+function renderPastRows() {
+  const test = $('pastTest').checked, n = test ? 4 : 2;
+  const p1 = $('pastP1').value || 'Batted first', p2 = $('pastP2').value || 'Batted second';
+  const ov = $('pastOvers').value.trim();
+  $('pastRows').innerHTML = Array.from({ length: n }, (_, i) => `<div class="prow"><div class="prow-h"><span>${ord(i + 1)} innings</span><b data-pname="${i % 2}">${esc(i % 2 ? p2 : p1)}</b></div>
+    <div class="prow-f"><label>Runs<input type="number" min="0" value="0" class="pr-r" inputmode="numeric"></label><label>Wickets<input type="number" min="0" value="0" class="pr-w" inputmode="numeric"></label><label>Overs<input type="text" class="pr-o" inputmode="decimal" value="${ov ? ov + '.0' : '0.0'}"></label></div></div>`).join('');
+  const pick = $('pastPick'), keep = pick.value;
+  pick.innerHTML = `<option value="">Not applicable</option><option>${esc($('pastP1').value.trim() || 'Batted first')}</option><option>${esc($('pastP2').value.trim() || 'Batted second')}</option>`;
+  if ([...pick.options].some((o) => o.value === keep)) pick.value = keep;
+}
+function savePast() {
+  const p1 = $('pastP1').value.trim(), p2 = $('pastP2').value.trim(), err = $('pastErr');
+  err.hidden = true;
+  if (!p1 || !p2 || p1.toLowerCase() === p2.toLowerCase()) { err.textContent = 'Enter two different player names.'; err.hidden = false; return; }
+  const test = $('pastTest').checked, ov = $('pastOvers').value.trim();
+  const innings = [...document.querySelectorAll('#pastRows .prow')].map((row, i) => ({
+    batting: i % 2 ? p2 : p1, bowling: i % 2 ? p1 : p2,
+    runs: Math.max(0, parseInt(row.querySelector('.pr-r').value, 10) || 0),
+    wickets: Math.max(0, parseInt(row.querySelector('.pr-w').value, 10) || 0),
+    legalBalls: parseOv(row.querySelector('.pr-o').value), extras: 0, freeHit: false, declared: false, so: false, balls: []
+  }));
+  const m = { id: `past_${Date.now()}`, p1, p2, isTest: test, maxOvers: ov === '' ? 0 : Math.max(0, parseInt(ov, 10) || 0), maxWickets: Math.max(1, parseInt($('pastWkts').value, 10) || 2), innings };
+  const r = computeResult(m, { pick: $('pastPick').value });
+  m.winner = r.winner; m.resultText = r.text;
+  S.matchHistory.push(m); S.matchHistory.sort((a, b) => sortKey(a) - sortKey(b));
+  addPlayer(p1); addPlayer(p2);
+  closeSheet('pastSheet'); commit(); toast('Match added');
+}
+function viewMatch(id) {
+  const m = S.matchHistory.find((x) => x.id === id); if (!m) return;
+  $('viewTitle').textContent = `${m.p1} vs ${m.p2}`;
+  const fmt = m.isTest ? 'Test match' : m.maxOvers > 0 ? `${m.maxOvers} overs` : 'Unlimited overs';
+  let mainN = 0;
+  $('viewBody').innerHTML = `<div class="card" style="text-align:center;background:var(--surface2)"><div style="font-weight:800">${esc(m.resultText)}</div><div class="sub">${fmt} · ${m.maxWickets} wickets</div></div>` +
+    (m.innings || []).map((i) => { const label = i.so ? 'Super over' : `${ord(++mainN)} innings`; return `<div class="row card" style="padding:12px 14px"><div><div class="sub" style="font-size:12px;font-weight:600">${label}</div><b>${esc(i.batting)}</b></div><div style="text-align:right" class="num"><div style="font-family:var(--display);font-weight:800;font-size:22px">${i.runs}/${i.wickets}</div><div class="sub" style="font-size:12px">${fmtOv(i.legalBalls)} ov</div></div></div>`; }).join('');
+  $('viewDelete').onclick = () => { closeSheet('viewSheet'); deleteMatch(id); };
+  openSheet('viewSheet');
+}
+async function deleteMatch(id) {
+  if (!(await dialog({ title: 'Delete this match?', message: 'It will be removed from your history and stats on every device.', yes: 'Delete', danger: true }))) return;
+  S.matchHistory = S.matchHistory.filter((m) => m.id !== id);
+  if (!S.deletedIds.includes(id)) S.deletedIds.push(id);
+  commit(); toast('Match deleted');
+}
+async function removePlayer(name) {
+  const hit = S.matchHistory.filter((m) => m.p1 === name || m.p2 === name);
+  if (!(await dialog({ title: `Remove ${name}?`, message: hit.length ? `This also deletes the ${plural(hit.length, 'match', 'matches')} ${name} played.` : `Remove ${name} from saved players?`, yes: 'Remove', danger: true }))) return;
+  S.savedPlayers = S.savedPlayers.filter((p) => p !== name);
+  hit.forEach((m) => { if (!S.deletedIds.includes(m.id)) S.deletedIds.push(m.id); });
+  S.matchHistory = S.matchHistory.filter((m) => m.p1 !== name && m.p2 !== name);
+  renderChips(); commit(); toast(`Removed ${name}`);
+}
+async function resetAll() {
+  if (!(await dialog({ title: 'Reset everything?', message: 'This clears all matches and players on this device and on every synced device.', yes: 'Reset', danger: true }))) return;
+  S.matchHistory.forEach((m) => { if (!S.deletedIds.includes(m.id)) S.deletedIds.push(m.id); });
+  S.matchHistory = []; S.savedPlayers = [];
+  S.currentMatch = createMatch('Player 1', 'Player 2', 2, 2, false);
+  commit(); toast('All data cleared');
+}
+function exportData() {
+  const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'crease_backup.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 500); toast('Backup saved');
+}
+function importData(file) {
+  const rd = new FileReader();
+  rd.onload = async (e) => {
+    try {
+      const d = JSON.parse(e.target.result);
+      const incoming = { matchHistory: d.matchHistory || [], savedPlayers: d.savedPlayers || [], deletedIds: d.deletedIds || [], updatedAt: 0 };
+      mergeState(incoming); sanitize(); commit(); toast('Backup merged in');
+    } catch (err) { await dialog({ title: 'Import failed', message: 'That file is not a valid Crease backup.', yes: 'OK', showNo: false }); }
+  };
+  rd.readAsText(file);
+}
+
+const ACTIONS = {
+  tab: (a) => switchTab(a),
+  theme: () => {
+    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+    $('themeColorMeta').setAttribute('content', next === 'dark' ? '#0d1712' : '#eef1ea');
+  },
+  run: (a) => { const n = Number(a); if (pendingExtra === 'bye' && n === 0) { score('run', 0); return; } score(pendingExtra || 'run', n); },
+  wicket: () => { pendingExtra = null; score('wicket'); },
+  extra: (a) => { pendingExtra = pendingExtra === a ? null : a; renderLive(); },
+  undo: () => undo(),
+  endInnings: () => endInnings(),
+  openNew: () => {
+    const m = S.currentMatch;
+    $('setP1').value = m?.p1 || S.savedPlayers[0] || 'Player 1';
+    $('setP2').value = m?.p2 || S.savedPlayers[1] || 'Player 2';
+    $('setOvers').value = m?.maxOvers ?? 2; $('setWkts').value = m?.maxWickets ?? 2;
+    setFmt(!!m?.isTest); renderChips(); openSheet('newSheet');
+  },
+  fmt: (a) => setFmt(a === 'test'),
+  pickPlayer: (a) => { $(quickSlot === 1 ? 'setP1' : 'setP2').value = a; quickSlot = quickSlot === 1 ? 2 : 1; },
+  addPlayer: () => { const i = $('quickName'); if (!i.value.trim()) return; addPlayer(i.value); i.value = ''; renderChips(); commit(); },
+  startMatch: () => {
+    const p1 = $('setP1').value.trim() || 'Player 1', p2 = $('setP2').value.trim() || 'Player 2';
+    addPlayer(p1); addPlayer(p2);
+    S.currentMatch = createMatch(p1, p2, parseInt($('setOvers').value, 10) || 0, Math.min(10, parseInt($('setWkts').value, 10) || 2), setupTest);
+    pendingExtra = null; closeSheet('newSheet'); activeTab = 'live'; switchTab('live'); commit(); toast('Match started');
+  },
+  openOvers: () => { $('editOvers').value = S.currentMatch.maxOvers; openSheet('oversSheet'); },
+  saveOvers: () => { S.currentMatch.maxOvers = Math.max(0, parseInt($('editOvers').value, 10) || 0); closeSheet('oversSheet'); commit(); toast('Overs updated'); },
+  openPast: () => {
+    $('pastP1').value = S.savedPlayers[0] || ''; $('pastP2').value = S.savedPlayers[1] || '';
+    $('pastOvers').value = ''; $('pastTest').checked = false; $('pastWkts').value = 2; $('pastErr').hidden = true;
+    renderPastRows(); openSheet('pastSheet');
+  },
+  savePast: () => savePast(),
+  viewMatch: (a) => viewMatch(a),
+  deleteMatch: (a) => deleteMatch(a),
+  removePlayer: (a) => removePlayer(a),
+  reset: () => resetAll(),
+  export: () => exportData(),
+  openSheet: (a) => { if (a === 'syncSheet') renderSyncSheet(); openSheet(a); },
+  closeSheet: (a) => closeSheet(a),
+  backdrop: (a, el, e) => { if (e.target === el) el.hidden = true; },
+  connect: () => connectSync(), disconnect: () => disconnectSync(), copyLink: () => copyLink(), syncNow: () => syncNow(true)
+};
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-act]'); if (!t) return;
+  const fn = ACTIONS[t.dataset.act]; if (fn) fn(t.dataset.arg, t, e);
+});
+document.addEventListener('change', (e) => {
+  if (e.target.id === 'statA' || e.target.id === 'statB') renderStats();
+  if (e.target.id === 'pastTest' || e.target.id === 'pastOvers') renderPastRows();
+  if (e.target.id === 'importFile' && e.target.files[0]) { importData(e.target.files[0]); e.target.value = ''; }
+});
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'pastP1' || e.target.id === 'pastP2') {
+    const v = (id, d) => $(id).value.trim() || d;
+    document.querySelectorAll('[data-pname]').forEach((el) => (el.textContent = el.dataset.pname === '0' ? v('pastP1', 'Batted first') : v('pastP2', 'Batted second')));
+    renderPastRowsPickOnly();
+  }
+});
+function renderPastRowsPickOnly() {
+  const pick = $('pastPick'), keep = pick.selectedIndex;
+  pick.innerHTML = `<option value="">Not applicable</option><option>${esc($('pastP1').value.trim() || 'Batted first')}</option><option>${esc($('pastP2').value.trim() || 'Batted second')}</option>`;
+  pick.selectedIndex = keep;
+}
+
+/* ---------------- Merge (used for cloud + import) ---------------- */
+function mergeState(r) {
+  const deleted = new Set([...(S.deletedIds || []), ...(r.deletedIds || [])]);
+  const map = new Map();
+  (r.matchHistory || []).forEach((m) => { if (!deleted.has(m.id)) map.set(m.id, m); });
+  S.matchHistory.forEach((m) => { if (!deleted.has(m.id)) map.set(m.id, m); });   // this device wins on the same id
+  S.matchHistory = [...map.values()].sort((a, b) => sortKey(a) - sortKey(b));
+  S.deletedIds = [...deleted];
+  const names = new Set([...(S.savedPlayers || []), ...(r.savedPlayers || [])]);
+  if ((r.updatedAt || 0) > S.updatedAt) {
+    if (r.currentMatch) S.currentMatch = r.currentMatch;
+    if (Array.isArray(r.savedPlayers)) S.savedPlayers = r.savedPlayers.slice();
+    S.updatedAt = r.updatedAt;
+    // keep any player who still appears in a match
+    S.matchHistory.forEach((m) => { addPlayer(m.p1); addPlayer(m.p2); });
+  } else {
+    S.savedPlayers = [...names];
+  }
+}
+
+/* ---------------- Cloud sync (JSONBin) ---------------- */
+const SYNC_KEY = 'crease_sync_v1', API = 'https://api.jsonbin.io/v3';
+let sync = null, dirty = false, pushTimer = null, syncing = false, lastSync = 0;
+function loadSyncCfg() { try { const c = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null'); if (c && c.key && c.binId) sync = c; } catch (e) {} }
+function saveSyncCfg() { try { sync ? localStorage.setItem(SYNC_KEY, JSON.stringify(sync)) : localStorage.removeItem(SYNC_KEY); } catch (e) {} }
+function setSync(state) {
+  const label = { local: 'Set up sync', syncing: 'Syncing', synced: 'Synced', dirty: 'Unsynced', error: 'Sync error', offline: 'Offline' }[state];
+  $('syncLabel').textContent = label;
+  $('syncDot').className = 'dot ' + ({ synced: 'synced', syncing: 'syncing', dirty: 'syncing', error: 'error' }[state] || '');
+  const t = $('syncStatusText'); if (t) t.textContent = label === 'Set up sync' ? 'Not connected' : label;
+}
+const payload = () => JSON.parse(JSON.stringify({ currentMatch: S.currentMatch, matchHistory: S.matchHistory, savedPlayers: S.savedPlayers, deletedIds: S.deletedIds, updatedAt: S.updatedAt }));
+async function jb(key, path, opts = {}) {
+  const res = await fetch(API + path, { ...opts, headers: { 'Content-Type': 'application/json', 'X-Master-Key': key, ...(opts.headers || {}) } });
+  if (!res.ok) {
+    let msg = ''; try { msg = (await res.json()).message || ''; } catch (e) {}
+    const err = new Error(msg || `Request failed (${res.status})`); err.status = res.status; throw err;
+  }
+  return res.json();
+}
+function syncErrorText(err) {
+  if (err.status === 401 || err.status === 403) return 'JSONBin rejected the key. Paste the Master Key from the API Keys page.';
+  if (err.status === 404) return 'That Bin ID was not found for this key.';
+  if (err.status === 429) return 'JSONBin request limit reached. Try again later.';
+  if (err instanceof TypeError) return 'Could not reach JSONBin. Check your connection.';
+  return err.message || 'Sync failed.';
+}
+function scheduleCloud() {
+  dirty = true;
+  if (!sync) return;
+  setSync('dirty'); clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => syncNow(false), 8000);     // wait for a pause so scoring doesn't spam the API
+}
+/* Pull, merge, then push only if this device has something new */
+async function syncNow(manual = false) {
+  if (!sync) { if (manual) { renderSyncSheet(); openSheet('syncSheet'); } return; }
+  if (syncing) return;
+  syncing = true; clearTimeout(pushTimer); setSync('syncing');
+  try {
+    const res = await jb(sync.key, `/b/${sync.binId}/latest`);
+    const remote = res.record || res;
+    const remoteIds = new Set((remote.matchHistory || []).map((m) => m.id)), remoteDel = new Set(remote.deletedIds || []);
+    const localNewer = S.updatedAt > (remote.updatedAt || 0);
+    mergeState(remote); sanitize();
+    if (!S.currentMatch) S.currentMatch = createMatch('Anant', 'Dedu', 2, 2, false);
+    saveLocal(); renderAll();
+    const needsPush = dirty || localNewer || S.matchHistory.some((m) => !remoteIds.has(m.id)) || S.deletedIds.some((id) => !remoteDel.has(id));
+    const sent = S.updatedAt;
+    if (needsPush) await jb(sync.key, `/b/${sync.binId}`, { method: 'PUT', body: JSON.stringify(payload()), headers: { 'X-Bin-Versioning': 'false' } });
+    dirty = S.updatedAt !== sent;           // changes made while the request was in flight stay queued
+    lastSync = Date.now();
+    setSync(dirty ? 'dirty' : 'synced');
+    if (dirty) scheduleCloud();
+    if (manual) toast('Synced');
+    renderSyncSheet();
+  } catch (err) {
+    console.error('Sync failed', err);
+    setSync(navigator.onLine ? 'error' : 'offline');
+    if (manual) toast(syncErrorText(err));
+  } finally { syncing = false; }
+}
+function setupLink() {
+  return `${location.origin}${location.pathname}#setup=${btoa(JSON.stringify({ b: sync.binId, k: sync.key }))}`;
+}
+function renderSyncSheet() {
+  $('syncOut').hidden = !!sync; $('syncIn').hidden = !sync;
+  if (sync) {
+    $('syncLink').value = setupLink();
+    $('syncLastText').textContent = lastSync ? `Last synced ${new Date(lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '';
+  }
+}
+async function connectSync() {
+  const key = $('syncKey').value.trim(); let binId = $('syncBin').value.trim();
+  const err = $('syncErr'); err.hidden = true;
+  if (!key) { err.textContent = 'Paste your JSONBin master key first.'; err.hidden = false; return; }
+  try {
+    if (!binId) {
+      const res = await jb(key, '/b', { method: 'POST', body: JSON.stringify(payload()), headers: { 'X-Bin-Private': 'true', 'X-Bin-Name': 'crease-data' } });
+      binId = res.metadata.id;
+    }
+    sync = { binId, key }; saveSyncCfg();
+    $('syncKey').value = ''; $('syncBin').value = '';
+    renderSyncSheet(); setSync('syncing');
+    await syncNow(true);
+  } catch (e) { err.textContent = syncErrorText(e); err.hidden = false; }
+}
+function disconnectSync() {
+  sync = null; saveSyncCfg(); clearTimeout(pushTimer); setSync('local');
+  renderSyncSheet(); toast('Sync turned off on this device');
+}
+async function copyLink() {
+  const el = $('syncLink');
+  try { await navigator.clipboard.writeText(el.value); toast('Link copied'); }
+  catch (e) { el.select(); toast('Select and copy the link'); }
+}
+function initCloud() {
+  // A setup link (#setup=...) connects this device in one step
+  const m = /^#setup=(.+)$/.exec(location.hash);
+  if (m) {
+    try {
+      const c = JSON.parse(atob(m[1]));
+      if (c.b && c.k) { sync = { binId: c.b, key: c.k }; saveSyncCfg(); toast('Sync connected on this device'); }
+    } catch (e) { console.error('Bad setup link', e); }
+    history.replaceState(null, '', location.pathname + location.search);
+  } else loadSyncCfg();
+  if (!sync) { setSync('local'); return; }
+  setSync(dirty ? 'dirty' : 'syncing');
+  syncNow(false);
+}
+document.addEventListener('visibilitychange', () => {
+  if (!sync) return;
+  if (document.visibilityState === 'hidden') { if (dirty) syncNow(false); }
+  else if (dirty || Date.now() - lastSync > 30000) syncNow(false);
+});
+window.addEventListener('online', () => { if (sync) syncNow(false); });
+window.addEventListener('offline', () => { if (sync) setSync('offline'); });
+
+/* ---------------- Boot ---------------- */
+(function boot() {
+  const had = loadLocal();
+  if (!had) {
+    S.currentMatch = createMatch('Anant', 'Dedu', 2, 2, false);
+    S.matchHistory = buildInitialMatches();
+    S.savedPlayers = ['Anant', 'Dedu'];
+    S.updatedAt = 0;          // seeded data never overrides what is already in the cloud
+    saveLocal();
+  }
+  if (!S.currentMatch) S.currentMatch = createMatch('Anant', 'Dedu', 2, 2, false);
+  switchTab('live');
+  initCloud();
+})();
+</script>
 </body>
 </html>
