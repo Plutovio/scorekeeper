@@ -1,0 +1,1944 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Crease — Cricket Scorekeeper</title>
+
+    <!-- Mobile Web App Meta Tags for "Add to Home Screen" -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Crease">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0b1120" id="themeColorMeta">
+
+    <!-- Fonts, Tailwind CSS & D3.js -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        html, body {
+            font-family: 'Inter', system-ui, sans-serif;
+            min-height: 100dvh;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none;
+        }
+        button, a, input, select {
+            touch-action: manipulation;
+        }
+        .safe-top {
+            padding-top: max(0.75rem, env(safe-area-inset-top));
+        }
+        .safe-bottom {
+            padding-bottom: max(1rem, env(safe-area-inset-bottom));
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in {
+            animation: fadeIn 0.2s ease-out;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-[#0b1120] dark:text-slate-100 antialiased transition-colors duration-200">
+    <!-- App Container -->
+    <div class="max-w-2xl mx-auto min-h-[100dvh] flex flex-col px-3 sm:px-4 safe-top safe-bottom">
+
+        <!-- Header -->
+        <header class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/80 dark:border-slate-800/80">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14.5 17.5L3 6V3h3l11.5 11.5"/>
+                        <path d="M13 19l6-6"/>
+                        <path d="M16 16l4 4"/>
+                        <path d="M19 21l2-2"/>
+                        <circle cx="18" cy="6" r="2.2"/>
+                    </svg>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-base font-bold tracking-tight leading-tight truncate">Crease</h1>
+                    <button id="headerFormatBtn" onclick="openEditOversModal()" class="text-xs text-slate-500 dark:text-slate-400 hover:text-emerald-500 dark:hover:text-emerald-400 flex items-center gap-1 transition-colors">
+                        <span id="headerMetaText">2 Overs • 2 Wkts</span>
+                        <svg class="w-3 h-3 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+                <!-- Auth / Account Button -->
+                <button id="authBtn" onclick="openAuthModal()" class="px-2.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center gap-1.5">
+                    <span id="authStatusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span id="authBtnLabel">Sign In</span>
+                </button>
+                <!-- New Match Button -->
+                <button onclick="openNewMatchModal()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-600 text-white transition-colors">
+                    + New
+                </button>
+                <!-- Theme Toggle -->
+                <button onclick="toggleTheme()" aria-label="Toggle theme" class="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                    <svg id="sunIcon" class="w-4 h-4 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+                    <svg id="moonIcon" class="w-4 h-4 block dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- Navigation Tabs -->
+        <nav class="grid grid-cols-4 gap-1 p-1 my-3 rounded-2xl bg-slate-200/70 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+            <button data-tab="live" onclick="switchTab('live')" class="tab-btn py-2 rounded-xl text-xs font-semibold transition-all">Live</button>
+            <button data-tab="overs" onclick="switchTab('overs')" class="tab-btn py-2 rounded-xl text-xs font-semibold transition-all">Overs</button>
+            <button data-tab="stats" onclick="switchTab('stats')" class="tab-btn py-2 rounded-xl text-xs font-semibold transition-all">Stats</button>
+            <button data-tab="history" onclick="switchTab('history')" class="tab-btn py-2 rounded-xl text-xs font-semibold transition-all">History</button>
+        </nav>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 space-y-3 pb-4">
+
+            <!-- ==================== LIVE TAB ==================== -->
+            <section id="tab-live" class="tab-panel space-y-3 fade-in">
+                <!-- Live Scoreboard Card -->
+                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span id="inningsBadge" class="px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">1st Inn</span>
+                            <span id="battingTeamName" class="text-sm font-bold truncate">Anant</span>
+                            <span class="text-xs text-slate-400">vs</span>
+                            <span id="bowlingTeamName" class="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">Dedu</span>
+                        </div>
+                        <span id="freeHitBadge" class="hidden px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-600 dark:text-amber-400">Free Hit</span>
+                    </div>
+
+                    <div class="flex items-baseline justify-between gap-3">
+                        <div class="flex items-baseline gap-2">
+                            <span id="scoreDisplay" class="text-5xl sm:text-6xl font-extrabold tracking-tight tabular-nums">0/0</span>
+                            <button onclick="openEditOversModal()" class="text-base sm:text-lg font-semibold text-slate-500 dark:text-slate-400 hover:text-emerald-500 transition-colors tabular-nums">
+                                (<span id="oversDisplay">0.0</span><span id="maxOversInline">/2</span>)
+                            </button>
+                        </div>
+                        <div class="text-right text-xs text-slate-500 dark:text-slate-400 space-y-0.5">
+                            <div>CRR <span id="crrDisplay" class="font-bold text-slate-800 dark:text-slate-200 tabular-nums">0.00</span></div>
+                            <div>Ext <span id="extrasDisplay" class="font-bold text-slate-800 dark:text-slate-200 tabular-nums">0</span></div>
+                        </div>
+                    </div>
+
+                    <!-- Match Situation / Chase / Lead Banner -->
+                    <div id="situationBanner" class="hidden rounded-xl bg-slate-100 dark:bg-slate-800/70 px-3 py-2 text-xs font-medium flex items-center justify-between gap-2">
+                        <span id="situationText" class="text-slate-700 dark:text-slate-200"></span>
+                        <span id="rrrDisplay" class="text-emerald-600 dark:text-emerald-400 font-bold tabular-nums shrink-0"></span>
+                    </div>
+
+                    <!-- Test Match Previous Innings Strip -->
+                    <div id="testInningsStrip" class="hidden flex flex-wrap gap-1.5 pt-1 border-t border-slate-100 dark:border-slate-800/70"></div>
+                </div>
+
+                <!-- This Over Tracker -->
+                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between gap-3">
+                    <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0">This Over</span>
+                    <div id="thisOverBalls" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar justify-end flex-1">
+                        <span class="text-xs text-slate-400">No balls yet</span>
+                    </div>
+                </div>
+
+                <!-- Scoring Pad -->
+                <div id="scoringPad" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 space-y-2.5">
+                    <!-- Runs Row -->
+                    <div class="grid grid-cols-4 gap-2">
+                        <button onclick="recordBall({runs:0, type:'run'})" class="h-14 rounded-xl font-bold text-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition">0</button>
+                        <button onclick="recordBall({runs:1, type:'run'})" class="h-14 rounded-xl font-bold text-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition">1</button>
+                        <button onclick="recordBall({runs:2, type:'run'})" class="h-14 rounded-xl font-bold text-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition">2</button>
+                        <button onclick="recordBall({runs:3, type:'run'})" class="h-14 rounded-xl font-bold text-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition">3</button>
+                    </div>
+                    <div class="grid grid-cols-4 gap-2">
+                        <button onclick="recordBall({runs:4, type:'run'})" class="h-14 rounded-xl font-bold text-lg bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30 hover:bg-sky-500/25 active:scale-95 transition">4</button>
+                        <button onclick="recordBall({runs:5, type:'run'})" class="h-14 rounded-xl font-bold text-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition">5</button>
+                        <button onclick="recordBall({runs:6, type:'run'})" class="h-14 rounded-xl font-bold text-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25 active:scale-95 transition">6</button>
+                        <button onclick="recordBall({runs:0, type:'wicket'})" class="h-14 rounded-xl font-bold text-sm bg-rose-500 hover:bg-rose-600 text-white active:scale-95 transition">WKT</button>
+                    </div>
+                    <!-- Extras Row -->
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="recordBall({runs:1, type:'wide'})" class="h-11 rounded-xl font-semibold text-xs bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 active:scale-95 transition">Wide (+1)</button>
+                        <button onclick="recordBall({runs:1, type:'noball'})" class="h-11 rounded-xl font-semibold text-xs bg-orange-500/15 text-orange-700 dark:text-orange-300 border border-orange-500/30 hover:bg-orange-500/25 active:scale-95 transition">No Ball (+1)</button>
+                        <button onclick="recordBall({runs:1, type:'bye'})" class="h-11 rounded-xl font-semibold text-xs bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition">Bye / LB (+1)</button>
+                    </div>
+                    <!-- Controls Row -->
+                    <div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+                        <button onclick="undoLastBall()" class="h-10 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/70 hover:bg-slate-200 dark:hover:bg-slate-800 active:scale-95 transition">
+                            Undo Ball
+                        </button>
+                        <button onclick="confirmEndInnings()" class="h-10 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/70 hover:bg-slate-200 dark:hover:bg-slate-800 active:scale-95 transition">
+                            <span id="declareBtnLabel">End Innings</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Match Completed Banner (shown when match ends) -->
+                <div id="matchFinishedCard" class="hidden rounded-2xl bg-emerald-500/10 border border-emerald-500/30 p-5 text-center space-y-3">
+                    <div class="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Match Complete</div>
+                    <div id="matchFinishedResult" class="text-lg font-extrabold"></div>
+                    <div class="flex items-center justify-center gap-2 pt-1">
+                        <button onclick="undoLastBall()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">Undo</button>
+                        <button onclick="openNewMatchModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-600 text-white">Start New Match</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== OVERS TAB ==================== -->
+            <section id="tab-overs" class="tab-panel hidden space-y-3 fade-in">
+                <div id="oversBreakdownContainer" class="space-y-3"></div>
+            </section>
+
+            <!-- ==================== STATS TAB ==================== -->
+            <section id="tab-stats" class="tab-panel hidden space-y-3 fade-in">
+                <!-- Player Selectors -->
+                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 flex items-center gap-2">
+                    <select id="statsP1Select" onchange="renderStatsTab()" class="flex-1 rounded-xl bg-slate-100 dark:bg-slate-800 border-0 px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+                    <span class="text-xs font-bold text-slate-400">vs</span>
+                    <select id="statsP2Select" onchange="renderStatsTab()" class="flex-1 rounded-xl bg-slate-100 dark:bg-slate-800 border-0 px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+                </div>
+
+                <!-- KPI Summary -->
+                <div id="statsKpiGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+
+                <!-- Cumulative Wins Chart -->
+                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Cumulative Wins</h3>
+                        <div id="cumLegend" class="flex items-center gap-3 text-[11px] font-semibold"></div>
+                    </div>
+                    <div id="chartCumulative" class="w-full h-52"></div>
+                </div>
+
+                <!-- Runs Per Match Chart -->
+                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Runs Per Match (Last 15)</h3>
+                    </div>
+                    <div id="chartRuns" class="w-full h-52"></div>
+                </div>
+
+                <!-- Win Share & Victory Method -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Win Share</h3>
+                        <div id="chartDonut" class="w-full h-44 flex items-center justify-center"></div>
+                    </div>
+                    <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Victory Breakdown</h3>
+                        <div id="victoryBreakdown" class="space-y-2.5"></div>
+                    </div>
+                </div>
+
+                <!-- Career Comparison Table -->
+                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Career Comparison</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs">
+                            <thead id="comparisonHead" class="text-slate-400 border-b border-slate-200 dark:border-slate-800"></thead>
+                            <tbody id="comparisonBody" class="divide-y divide-slate-100 dark:divide-slate-800/70"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== HISTORY TAB ==================== -->
+            <section id="tab-history" class="tab-panel hidden space-y-3 fade-in">
+                <!-- Actions Bar -->
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button onclick="openPastMatchModal()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-600 text-white transition-colors">+ Past Match</button>
+                    <button onclick="exportAllData()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">Export</button>
+                    <label class="px-3 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+                        Import
+                        <input type="file" accept=".json,application/json" onchange="importAllData(event)" class="hidden">
+                    </label>
+                    <button onclick="confirmResetAllData()" class="ml-auto px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 transition-colors">Reset</button>
+                </div>
+
+                <!-- Head-to-Head Card -->
+                <div id="h2hCard" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4"></div>
+
+                <!-- Standings / Players -->
+                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Standings</h3>
+                        <span id="playerCountLabel" class="text-[11px] text-slate-400"></span>
+                    </div>
+                    <div id="standingsList" class="divide-y divide-slate-100 dark:divide-slate-800/70"></div>
+                </div>
+
+                <!-- Previous Matches -->
+                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Previous Matches</h3>
+                        <span id="matchCountLabel" class="text-[11px] text-slate-400"></span>
+                    </div>
+                    <div id="matchHistoryList" class="divide-y divide-slate-100 dark:divide-slate-800/70"></div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- ==================== MODALS ==================== -->
+
+    <!-- New Match Setup Modal -->
+    <div id="newMatchModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4 max-h-[90dvh] overflow-y-auto safe-bottom">
+            <div class="flex items-center justify-between">
+                <h2 class="text-base font-bold">New Match</h2>
+                <button onclick="closeModal('newMatchModal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+            </div>
+
+            <!-- Saved Players Chips -->
+            <div class="space-y-1.5">
+                <div class="flex items-center justify-between">
+                    <label class="text-xs font-semibold text-slate-500 dark:text-slate-400">Saved Players</label>
+                    <span class="text-[10px] text-slate-400">Tap to fill P1 / P2</span>
+                </div>
+                <div id="modalPlayersChips" class="flex flex-wrap gap-1.5"></div>
+                <div class="flex gap-1.5 pt-1">
+                    <input id="quickAddPlayerInput" type="text" placeholder="Add new player..." class="flex-1 rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <button onclick="addPlayerFromModal()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900 dark:bg-slate-700 text-white">Add</button>
+                </div>
+            </div>
+
+            <!-- Players -->
+            <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                    <label class="text-xs font-semibold text-slate-500 dark:text-slate-400">Player 1 (Bats 1st)</label>
+                    <input id="setupP1" type="text" value="Anant" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-slate-500 dark:text-slate-400">Player 2</label>
+                    <input id="setupP2" type="text" value="Dedu" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+            </div>
+
+            <!-- Format Toggle -->
+            <div class="space-y-1.5">
+                <label class="text-xs font-semibold text-slate-500 dark:text-slate-400">Format</label>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="fmtLimitedBtn" onclick="setSetupFormat(false)" class="py-2 rounded-xl text-xs font-semibold border transition-colors">Limited Overs</button>
+                    <button id="fmtTestBtn" onclick="setSetupFormat(true)" class="py-2 rounded-xl text-xs font-semibold border transition-colors">Test Match (4 Inn)</button>
+                </div>
+            </div>
+
+            <!-- Overs & Wickets -->
+            <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                    <label class="text-xs font-semibold text-slate-500 dark:text-slate-400">Overs (0 = Unlimited)</label>
+                    <input id="setupOvers" type="number" min="0" max="500" value="2" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-slate-500 dark:text-slate-400">Wickets</label>
+                    <input id="setupWickets" type="number" min="1" max="10" value="2" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+            </div>
+
+            <button onclick="startNewMatch()" class="w-full py-3 rounded-xl text-sm font-bold bg-emerald-500 hover:bg-emerald-600 text-white transition-colors">Start Match</button>
+        </div>
+    </div>
+
+    <!-- Edit Mid-Match Overs Modal -->
+    <div id="editOversModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-xs rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+            <div class="flex items-center justify-between">
+                <h2 class="text-base font-bold">Change Overs</h2>
+                <button onclick="closeModal('editOversModal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+            </div>
+            <div>
+                <label class="text-xs text-slate-500 dark:text-slate-400">Max Overs (0 = Unlimited)</label>
+                <input id="editOversInput" type="number" min="0" max="500" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            </div>
+            <button onclick="applyMidMatchOvers()" class="w-full py-2.5 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-600 text-white">Save Overs</button>
+        </div>
+    </div>
+
+    <!-- Add Previous Match Modal (No Date, Has Total Overs) -->
+    <div id="pastMatchModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3.5 max-h-[90dvh] overflow-y-auto safe-bottom">
+            <div class="flex items-center justify-between">
+                <h2 class="text-base font-bold">Add Previous Match</h2>
+                <button onclick="closeModal('pastMatchModal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                    <label class="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Overs</label>
+                    <input id="pastTotalOvers" type="number" min="0" max="500" placeholder="Blank = Unlimited" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div class="flex items-end">
+                    <label class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold cursor-pointer">
+                        <span>Test Match</span>
+                        <input id="pastIsTest" type="checkbox" class="accent-emerald-500 w-4 h-4">
+                    </label>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                    <label class="text-xs font-semibold text-slate-500 dark:text-slate-400">Player 1 (Bats 1st)</label>
+                    <input id="pastP1" type="text" placeholder="Anant" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-slate-500 dark:text-slate-400">Player 2</label>
+                    <input id="pastP2" type="text" placeholder="Dedu" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+                <div>
+                    <label class="text-[11px] text-slate-500">P1 Runs</label>
+                    <input id="pastP1Runs" type="number" min="0" value="0" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="text-[11px] text-slate-500">P1 Wkts</label>
+                    <input id="pastP1Wkts" type="number" min="0" value="0" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="text-[11px] text-slate-500">P1 Overs</label>
+                    <input id="pastP1Overs" type="text" placeholder="2.0" value="2.0" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-sm">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+                <div>
+                    <label class="text-[11px] text-slate-500">P2 Runs</label>
+                    <input id="pastP2Runs" type="number" min="0" value="0" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="text-[11px] text-slate-500">P2 Wkts</label>
+                    <input id="pastP2Wkts" type="number" min="0" value="0" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="text-[11px] text-slate-500">P2 Overs</label>
+                    <input id="pastP2Overs" type="text" placeholder="2.0" value="2.0" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-2.5 py-2 text-sm">
+                </div>
+            </div>
+
+            <button onclick="savePastMatch()" class="w-full py-2.5 rounded-xl text-sm font-bold bg-emerald-500 hover:bg-emerald-600 text-white">Save Match</button>
+        </div>
+    </div>
+
+    <!-- View Match Details Modal -->
+    <div id="viewMatchModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4 max-h-[90dvh] overflow-y-auto safe-bottom">
+            <div class="flex items-center justify-between">
+                <h2 id="viewMatchTitle" class="text-base font-bold">Match Details</h2>
+                <button onclick="closeModal('viewMatchModal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+            </div>
+            <div id="viewMatchBody" class="space-y-3 text-sm"></div>
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button id="viewMatchDeleteBtn" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/20">Delete Match</button>
+                <button onclick="closeModal('viewMatchModal')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Auth / Cloud Sync Modal -->
+    <div id="authModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+            <div class="flex items-center justify-between">
+                <h2 class="text-base font-bold">Account & Cloud Sync</h2>
+                <button onclick="closeModal('authModal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+            </div>
+
+            <!-- Signed-out View -->
+            <div id="authSignedOutView" class="space-y-3">
+                <p id="authConfigHint" class="hidden text-xs rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 p-2.5 leading-relaxed">
+                    Cloud sync is in offline mode until you paste your Firebase Web App config into <code>GITHUB_PAGES_FIREBASE_CONFIG</code>.
+                </p>
+                <div class="space-y-2">
+                    <input id="authEmail" type="email" placeholder="Email address" class="w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <input id="authPassword" type="password" placeholder="Password" class="w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div id="authErrorMsg" class="hidden text-xs text-rose-500 font-medium"></div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="handleEmailSignIn()" class="py-2.5 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-600 text-white">Sign In</button>
+                    <button onclick="handleEmailSignUp()" class="py-2.5 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700">Create Account</button>
+                </div>
+                <button onclick="handleGoogleSignIn()" class="w-full py-2.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Continue with Google</button>
+                <button onclick="handlePasswordReset()" class="w-full text-[11px] text-slate-500 hover:text-emerald-500">Forgot password?</button>
+            </div>
+
+            <!-- Signed-in View -->
+            <div id="authSignedInView" class="hidden space-y-3">
+                <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-3 space-y-1">
+                    <div class="text-xs font-semibold text-emerald-600 dark:text-emerald-400">Cloud Sync Active</div>
+                    <div id="authUserEmail" class="text-sm font-bold truncate"></div>
+                    <div id="authUserId" class="text-[10px] text-slate-400 break-all"></div>
+                </div>
+                <button onclick="handleSignOut()" class="w-full py-2.5 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/20">Sign Out</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Confirmation / Message Dialog -->
+    <div id="dialogModal" class="hidden fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-xs rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+            <h3 id="dialogTitle" class="text-base font-bold">Confirm</h3>
+            <p id="dialogMessage" class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed"></p>
+            <div class="flex justify-end gap-2">
+                <button id="dialogCancelBtn" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800">Cancel</button>
+                <button id="dialogConfirmBtn" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-white">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold shadow-lg"></div>
+
+    <!-- ==================== FIREBASE MODULE (Cloud Sync & Auth) ==================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import {
+            getAuth,
+            onAuthStateChanged,
+            signInWithEmailAndPassword,
+            createUserWithEmailAndPassword,
+            sendPasswordResetEmail,
+            signInWithPopup,
+            GoogleAuthProvider,
+            signInWithCustomToken,
+            signInAnonymously,
+            signOut
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import {
+            getFirestore,
+            doc,
+            setDoc,
+            onSnapshot
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Paste your Firebase Web App config here for GitHub Pages cloud sync:
+        const GITHUB_PAGES_FIREBASE_CONFIG = null;
+
+        const resolvedConfig = (typeof __firebase_config !== 'undefined' && __firebase_config)
+            ? JSON.parse(__firebase_config)
+            : GITHUB_PAGES_FIREBASE_CONFIG;
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'crease-scorekeeper';
+
+        let auth = null;
+        let db = null;
+        let unsubState = null;
+
+        window.cloudSync = {
+            configured: false,
+            user: null,
+            saveState: async () => {},
+            emailSignIn: async () => { throw new Error('Add your Firebase config to enable Sign In.'); },
+            emailSignUp: async () => { throw new Error('Add your Firebase config to enable Account Creation.'); },
+            googleSignIn: async () => { throw new Error('Add your Firebase config to enable Google Sign-In.'); },
+            resetPassword: async () => { throw new Error('Add your Firebase config to enable Password Reset.'); },
+            signOut: async () => {}
+        };
+
+        if (resolvedConfig) {
+            try {
+                const app = initializeApp(resolvedConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                window.cloudSync.configured = true;
+
+                const getStateDocRef = (uid) => doc(db, 'artifacts', appId, 'users', uid, 'crease', 'state');
+
+                window.cloudSync.saveState = async (payload) => {
+                    if (!auth?.currentUser) return;
+                    try {
+                        await setDoc(getStateDocRef(auth.currentUser.uid), {
+                            ...payload,
+                            updatedAt: Date.now()
+                        });
+                    } catch (err) {
+                        console.error('Cloud save error:', err);
+                    }
+                };
+
+                window.cloudSync.emailSignIn = (email, password) => signInWithEmailAndPassword(auth, email, password);
+                window.cloudSync.emailSignUp = (email, password) => createUserWithEmailAndPassword(auth, email, password);
+                window.cloudSync.googleSignIn = () => signInWithPopup(auth, new GoogleAuthProvider());
+                window.cloudSync.resetPassword = (email) => sendPasswordResetEmail(auth, email);
+                window.cloudSync.signOut = () => signOut(auth);
+
+                // Sign in with custom token if provided by environment
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    signInWithCustomToken(auth, __initial_auth_token).catch(() => {
+                        signInAnonymously(auth).catch(() => {});
+                    });
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    window.cloudSync.user = user;
+                    if (typeof window.updateAuthUI === 'function') window.updateAuthUI(user);
+
+                    if (unsubState) {
+                        unsubState();
+                        unsubState = null;
+                    }
+
+                    if (user) {
+                        unsubState = onSnapshot(
+                            getStateDocRef(user.uid),
+                            (snap) => {
+                                if (snap.exists() && typeof window.applyRemoteState === 'function') {
+                                    window.applyRemoteState(snap.data());
+                                }
+                            },
+                            (err) => console.error('Cloud sync listener error:', err)
+                        );
+                    }
+                });
+            } catch (err) {
+                console.error('Firebase init failed:', err);
+            }
+        }
+    </script>
+
+    <!-- ==================== APPLICATION LOGIC ==================== -->
+    <script>
+        // ---- In-Memory Application State ----
+        let currentMatch = null;
+        let matchHistory = [];
+        let savedPlayers = ['Anant', 'Dedu'];
+        let setupIsTest = false;
+        let nextQuickFillSlot = 1;
+        let isApplyingRemote = false;
+
+        // ---- Utility Helpers ----
+        function escapeHtml(str) {
+            return String(str ?? '').replace(/[&<>"']/g, (c) => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[c]));
+        }
+
+        function formatOvers(balls) {
+            const ov = Math.floor(balls / 6);
+            const rem = balls % 6;
+            return `${ov}.${rem}`;
+        }
+
+        function parseOversToBalls(oversStr) {
+            const clean = String(oversStr || '0').trim();
+            if (!clean) return 0;
+            const parts = clean.split('.');
+            const ov = parseInt(parts[0], 10) || 0;
+            const rem = parseInt(parts[1], 10) || 0;
+            return Math.max(0, ov * 6 + Math.min(rem, 5));
+        }
+
+        function formatOrdinal(n) {
+            if (n === 1) return '1st';
+            if (n === 2) return '2nd';
+            if (n === 3) return '3rd';
+            return `${n}th`;
+        }
+
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+        }
+
+        function showDialog({ title, message, confirmText = 'OK', cancelText = 'Cancel', showCancel = true, danger = false }) {
+            return new Promise((resolve) => {
+                const modal = document.getElementById('dialogModal');
+                document.getElementById('dialogTitle').textContent = title;
+                document.getElementById('dialogMessage').textContent = message;
+                const cancelBtn = document.getElementById('dialogCancelBtn');
+                const confirmBtn = document.getElementById('dialogConfirmBtn');
+                cancelBtn.textContent = cancelText;
+                cancelBtn.classList.toggle('hidden', !showCancel);
+                confirmBtn.textContent = confirmText;
+                confirmBtn.className = `px-3.5 py-2 rounded-xl text-xs font-bold text-white ${danger ? 'bg-rose-500 hover:bg-rose-600' : 'bg-emerald-500 hover:bg-emerald-600'}`;
+                modal.classList.remove('hidden');
+
+                const cleanup = (result) => {
+                    modal.classList.add('hidden');
+                    cancelBtn.onclick = null;
+                    confirmBtn.onclick = null;
+                    resolve(result);
+                };
+                cancelBtn.onclick = () => cleanup(false);
+                confirmBtn.onclick = () => cleanup(true);
+            });
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            document.getElementById('themeColorMeta').setAttribute('content', isDark ? '#0b1120' : '#f8fafc');
+            if (!document.getElementById('tab-stats').classList.contains('hidden')) {
+                renderStatsTab();
+            }
+        }
+
+        function syncToCloud() {
+            if (isApplyingRemote) return;
+            if (window.cloudSync && window.cloudSync.user) {
+                window.cloudSync.saveState({
+                    currentMatch,
+                    matchHistory,
+                    savedPlayers
+                });
+            }
+        }
+
+        window.applyRemoteState = function(data) {
+            if (!data) return;
+            isApplyingRemote = true;
+            try {
+                if (data.currentMatch) currentMatch = data.currentMatch;
+                if (Array.isArray(data.matchHistory)) matchHistory = data.matchHistory;
+                if (Array.isArray(data.savedPlayers)) savedPlayers = data.savedPlayers;
+                renderAll();
+            } finally {
+                isApplyingRemote = false;
+            }
+        };
+
+        // ---- Match & Innings Factories ----
+        function createEmptyInnings(batting, bowling) {
+            return {
+                batting,
+                bowling,
+                runs: 0,
+                wickets: 0,
+                legalBalls: 0,
+                extras: 0,
+                freeHit: false,
+                declared: false,
+                balls: []
+            };
+        }
+
+        function createDefaultMatch(p1, p2, maxOvers = 2, maxWickets = 2, isTest = false) {
+            return {
+                id: `live_${Date.now()}`,
+                p1,
+                p2,
+                isTest,
+                maxOvers: Number(maxOvers) || 0,
+                maxWickets: Math.max(1, Number(maxWickets) || 2),
+                currentInningsIndex: 0,
+                innings: [createEmptyInnings(p1, p2)],
+                status: 'live', // 'live' | 'finished'
+                winner: null,
+                resultText: ''
+            };
+        }
+
+        function addKnownPlayer(name) {
+            const clean = String(name || '').trim();
+            if (!clean) return;
+            if (!savedPlayers.some((p) => p.toLowerCase() === clean.toLowerCase())) {
+                savedPlayers.push(clean);
+            }
+        }
+
+        function getAllKnownPlayers() {
+            const set = new Set(savedPlayers);
+            matchHistory.forEach((m) => {
+                if (m.p1) set.add(m.p1);
+                if (m.p2) set.add(m.p2);
+            });
+            return Array.from(set).sort((a, b) => a.localeCompare(b));
+        }
+
+        // ---- Pre-loaded 43 Notebook Matches (Anant vs Dedu) ----
+        function buildInitialMatches() {
+            const inn = (batting, bowling, runs, wickets, oversStr) => ({
+                batting,
+                bowling,
+                runs,
+                wickets,
+                legalBalls: parseOversToBalls(oversStr),
+                extras: 0,
+                freeHit: false,
+                declared: false,
+                balls: []
+            });
+            const m = (num, maxOvers, winner, resultText, innings, isTest = false) => ({
+                id: `nb_match_${num}`,
+                p1: innings[0].batting,
+                p2: innings[0].bowling,
+                isTest,
+                maxOvers,
+                maxWickets: isTest ? 3 : 2,
+                winner,
+                resultText,
+                innings
+            });
+
+            return [
+                m(1, 2, 'Dedu', 'Dedu won by 2 wickets', [inn('Anant', 'Dedu', 0, 2, '0.5'), inn('Dedu', 'Anant', 1, 0, '0.1')]),
+                m(2, 2, 'Anant', 'Anant won by 1 wicket', [inn('Dedu', 'Anant', 27, 0, '2.0'), inn('Anant', 'Dedu', 29, 1, '1.4')]),
+                m(3, 2, 'Dedu', 'Dedu won by 7 runs', [inn('Dedu', 'Anant', 20, 0, '2.0'), inn('Anant', 'Dedu', 13, 1, '2.0')]),
+                m(4, 2, 'Dedu', 'Dedu won by 2 wickets', [inn('Anant', 'Dedu', 1, 2, '0.4'), inn('Dedu', 'Anant', 2, 0, '0.1')]),
+                m(5, 2, 'Anant', 'Anant won by 2 wickets', [inn('Dedu', 'Anant', 14, 0, '2.0'), inn('Anant', 'Dedu', 18, 0, '0.4')]),
+                m(6, 2, 'Anant', 'Anant won by 2 wickets', [inn('Dedu', 'Anant', 19, 0, '2.0'), inn('Anant', 'Dedu', 20, 0, '1.4')]),
+                m(7, 2, 'Anant', 'Anant won by 7 runs', [inn('Anant', 'Dedu', 15, 0, '2.0'), inn('Dedu', 'Anant', 8, 0, '2.0')]),
+                m(8, 2, 'Anant', 'Anant won by 2 wickets', [inn('Dedu', 'Anant', 16, 0, '2.0'), inn('Anant', 'Dedu', 22, 0, '1.2')]),
+                m(9, 2, 'Dedu', 'Dedu won by 28 runs', [inn('Dedu', 'Anant', 29, 1, '2.0'), inn('Anant', 'Dedu', 1, 2, '0.5')]),
+                m(10, 2, 'Anant', 'Anant won by 1 wicket', [inn('Dedu', 'Anant', 17, 1, '2.0'), inn('Anant', 'Dedu', 18, 1, '1.5')]),
+                m(11, 2, 'Anant', 'Anant won by 14 runs', [inn('Anant', 'Dedu', 27, 0, '2.0'), inn('Dedu', 'Anant', 13, 2, '2.0')]),
+                m(12, 2, 'Dedu', 'Dedu won by 2 wickets', [inn('Anant', 'Dedu', 13, 1, '2.0'), inn('Dedu', 'Anant', 15, 0, '1.5')]),
+                m(13, 2, 'Dedu', 'Dedu won by 23 runs', [inn('Dedu', 'Anant', 24, 0, '2.0'), inn('Anant', 'Dedu', 1, 2, '0.4')]),
+                m(14, 2, 'Dedu', 'Dedu won by 3 runs', [inn('Dedu', 'Anant', 14, 0, '2.0'), inn('Anant', 'Dedu', 11, 0, '2.0')]),
+                m(15, 2, 'Dedu', 'Dedu won by 1 run', [inn('Dedu', 'Anant', 24, 0, '2.0'), inn('Anant', 'Dedu', 23, 1, '2.0')]),
+                m(16, 2, 'Anant', 'Anant won by 2 wickets', [inn('Dedu', 'Anant', 15, 0, '2.0'), inn('Anant', 'Dedu', 19, 0, '1.0')]),
+                m(17, 2, 'Anant', 'Anant won by 13 runs', [inn('Anant', 'Dedu', 25, 0, '2.0'), inn('Dedu', 'Anant', 12, 2, '2.0')]),
+                m(18, 2, 'Anant', 'Anant won by 5 runs', [inn('Anant', 'Dedu', 27, 0, '2.0'), inn('Dedu', 'Anant', 22, 0, '2.0')]),
+                m(19, 2, 'Anant', 'Anant won by 18 runs', [inn('Anant', 'Dedu', 38, 1, '2.0'), inn('Dedu', 'Anant', 20, 0, '2.0')]),
+                m(20, 3, 'Anant', 'Anant won by 11 runs', [inn('Anant', 'Dedu', 41, 0, '3.0'), inn('Dedu', 'Anant', 30, 0, '3.0')]),
+                m(21, 2, 'Dedu', 'Dedu won by 19 runs', [inn('Dedu', 'Anant', 32, 0, '2.0'), inn('Anant', 'Dedu', 13, 0, '2.0')]),
+                m(22, 2, 'Anant', 'Anant won by 1 wicket', [inn('Dedu', 'Anant', 12, 1, '2.0'), inn('Anant', 'Dedu', 16, 1, '1.5')]),
+                m(23, 2, 'Dedu', 'Dedu won by 1 wicket', [inn('Anant', 'Dedu', 11, 1, '2.0'), inn('Dedu', 'Anant', 14, 1, '1.1')]),
+                m(24, 2, 'Dedu', 'Dedu won by 2 wickets', [inn('Anant', 'Dedu', 22, 0, '2.0'), inn('Dedu', 'Anant', 23, 0, '2.0')]),
+                m(25, 2, 'Anant', 'Anant won Super Over (13/0 vs 11/0)', [inn('Dedu', 'Anant', 13, 0, '2.0'), inn('Anant', 'Dedu', 13, 0, '2.0'), inn('Anant', 'Dedu', 13, 0, '1.0'), inn('Dedu', 'Anant', 11, 0, '1.0')]),
+                m(26, 2, 'Dedu', 'Dedu won Super Over (6/0 vs 1/1)', [inn('Dedu', 'Anant', 16, 0, '2.0'), inn('Anant', 'Dedu', 16, 0, '2.0'), inn('Anant', 'Dedu', 1, 1, '0.2'), inn('Dedu', 'Anant', 6, 0, '0.4')]),
+                m(27, 2, 'Anant', 'Anant won by 11 runs', [inn('Anant', 'Dedu', 30, 0, '2.0'), inn('Dedu', 'Anant', 19, 1, '2.0')]),
+                m(28, 2, 'Dedu', 'Dedu won by 1 run', [inn('Dedu', 'Anant', 26, 0, '2.0'), inn('Anant', 'Dedu', 25, 0, '2.0')]),
+                m(29, 2, 'Dedu', 'Dedu won by 2 runs', [inn('Dedu', 'Anant', 24, 0, '2.0'), inn('Anant', 'Dedu', 22, 1, '2.0')]),
+                m(30, 2, 'Anant', 'Anant won by 2 wickets', [inn('Dedu', 'Anant', 15, 0, '2.0'), inn('Anant', 'Dedu', 19, 0, '1.3')]),
+                m(31, 2, 'Anant', 'Anant won by 9 runs', [inn('Anant', 'Dedu', 30, 0, '2.0'), inn('Dedu', 'Anant', 21, 1, '2.0')]),
+                m(32, 2, 'Anant', 'Anant won by 9 runs', [inn('Anant', 'Dedu', 32, 0, '2.0'), inn('Dedu', 'Anant', 23, 0, '2.0')]),
+                m(33, 2, 'Anant', 'Anant won Super Over (12/0 vs 11/0)', [inn('Anant', 'Dedu', 25, 0, '2.0'), inn('Dedu', 'Anant', 25, 1, '2.0'), inn('Dedu', 'Anant', 11, 0, '1.0'), inn('Anant', 'Dedu', 12, 0, '1.0')]),
+                m(34, 2, 'Dedu', 'Dedu won by 2 runs', [inn('Dedu', 'Anant', 21, 1, '2.0'), inn('Anant', 'Dedu', 19, 1, '2.0')]),
+                m(35, 2, 'Anant', 'Anant won by 2 wickets', [inn('Dedu', 'Anant', 0, 2, '0.5'), inn('Anant', 'Dedu', 1, 0, '0.1')]),
+                m(36, 2, 'Anant', 'Anant won by 1 wicket', [inn('Dedu', 'Anant', 5, 2, '1.1'), inn('Anant', 'Dedu', 6, 1, '0.5')]),
+                m(37, 2, 'Dedu', 'Dedu won by 1 wicket', [inn('Anant', 'Dedu', 30, 1, '2.0'), inn('Dedu', 'Anant', 31, 1, '2.0')]),
+                m(38, 2, 'Anant', 'Anant won by 27 runs', [inn('Anant', 'Dedu', 31, 1, '2.0'), inn('Dedu', 'Anant', 4, 2, '0.3')]),
+                m(39, 2, 'Dedu', 'Dedu won by 18 runs', [inn('Dedu', 'Anant', 22, 1, '2.0'), inn('Anant', 'Dedu', 4, 2, '1.3')]),
+                m(40, 3, 'Anant', 'Anant won by 9 runs', [inn('Anant', 'Dedu', 43, 1, '3.0'), inn('Dedu', 'Anant', 34, 2, '2.4')]),
+                m(41, 3, 'Anant', 'Anant won by 5 runs', [inn('Anant', 'Dedu', 8, 2, '2.1'), inn('Dedu', 'Anant', 3, 2, '1.2')]),
+                m(42, 2, 'Anant', 'Anant won by 2 wickets', [inn('Dedu', 'Anant', 2, 2, '0.4'), inn('Anant', 'Dedu', 7, 0, '0.3')]),
+                m(43, 0, 'Anant', 'Anant won by 49 runs (Test)', [inn('Anant', 'Dedu', 38, 3, '4.2'), inn('Dedu', 'Anant', 27, 3, '6.4'), inn('Anant', 'Dedu', 76, 3, '6.3'), inn('Dedu', 'Anant', 38, 3, '7.0')], true)
+            ];
+        }
+
+        // ---- Tabs ----
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
+            document.getElementById(`tab-${tab}`).classList.remove('hidden');
+
+            document.querySelectorAll('.tab-btn').forEach((b) => {
+                const active = b.dataset.tab === tab;
+                b.className = `tab-btn py-2 rounded-xl text-xs font-semibold transition-all ${
+                    active
+                        ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                }`;
+            });
+
+            if (tab === 'overs') renderOversTab();
+            if (tab === 'stats') renderStatsTab();
+            if (tab === 'history') renderHistoryTab();
+        }
+
+        // ---- Scoring Logic ----
+        function getCurrentInnings() {
+            return currentMatch.innings[currentMatch.currentInningsIndex];
+        }
+
+        function getPlayerTotals(match, playerName, upToIdx = match.innings.length) {
+            let total = 0;
+            for (let i = 0; i < upToIdx; i++) {
+                if (match.innings[i].batting === playerName) total += match.innings[i].runs;
+            }
+            return total;
+        }
+
+        function recordBall({ runs = 0, type = 'run' }) {
+            if (!currentMatch || currentMatch.status === 'finished') return;
+            const inn = getCurrentInnings();
+
+            const prevFreeHit = inn.freeHit;
+            let isLegal = true;
+            let label = String(runs);
+            let addedRuns = runs;
+            let addedExtras = 0;
+            let addedWicket = 0;
+            let nextFreeHit = prevFreeHit;
+
+            if (type === 'wide') {
+                isLegal = false;
+                addedExtras = runs;
+                label = 'Wd';
+            } else if (type === 'noball') {
+                isLegal = false;
+                addedExtras = runs;
+                nextFreeHit = true;
+                label = 'Nb';
+            } else if (type === 'bye') {
+                isLegal = true;
+                addedExtras = runs;
+                nextFreeHit = false;
+                label = `${runs}B`;
+            } else if (type === 'wicket') {
+                if (prevFreeHit) {
+                    showToast('Free Hit! Wicket ignored.');
+                    isLegal = true;
+                    addedRuns = 0;
+                    nextFreeHit = false;
+                    label = '0';
+                } else {
+                    isLegal = true;
+                    addedRuns = 0;
+                    addedWicket = 1;
+                    label = 'W';
+                    nextFreeHit = false;
+                }
+            } else {
+                nextFreeHit = false;
+            }
+
+            inn.runs += addedRuns;
+            inn.extras += addedExtras;
+            inn.wickets += addedWicket;
+            if (isLegal) inn.legalBalls += 1;
+            inn.freeHit = nextFreeHit;
+
+            inn.balls.push({
+                label,
+                type,
+                runs: addedRuns,
+                extras: addedExtras,
+                wicket: addedWicket,
+                legal: isLegal,
+                prevFreeHit,
+                overNumber: Math.floor((isLegal ? inn.legalBalls - 1 : inn.legalBalls) / 6)
+            });
+
+            checkAutoProgressInnings();
+            syncToCloud();
+            renderLiveTab();
+        }
+
+        function undoLastBall() {
+            if (!currentMatch) return;
+            if (currentMatch.status === 'finished') {
+                // Reopen match and remove from history if it was just pushed
+                const idx = matchHistory.findIndex((m) => m.id === currentMatch.id);
+                if (idx !== -1) matchHistory.splice(idx, 1);
+                currentMatch.status = 'live';
+                currentMatch.winner = null;
+                currentMatch.resultText = '';
+            }
+
+            let inn = getCurrentInnings();
+            if (inn.balls.length === 0 && currentMatch.currentInningsIndex > 0) {
+                currentMatch.innings.pop();
+                currentMatch.currentInningsIndex -= 1;
+                inn = getCurrentInnings();
+                inn.declared = false;
+            }
+
+            const last = inn.balls.pop();
+            if (!last) {
+                showToast('Nothing to undo');
+                return;
+            }
+
+            inn.runs -= last.runs;
+            inn.extras -= last.extras;
+            inn.wickets -= last.wicket;
+            if (last.legal) inn.legalBalls = Math.max(0, inn.legalBalls - 1);
+            inn.freeHit = last.prevFreeHit;
+
+            syncToCloud();
+            renderAll();
+        }
+
+        function checkAutoProgressInnings() {
+            const inn = getCurrentInnings();
+            const allOut = inn.wickets >= currentMatch.maxWickets;
+            const oversDone = currentMatch.maxOvers > 0 && inn.legalBalls >= currentMatch.maxOvers * 6;
+            const idx = currentMatch.currentInningsIndex;
+
+            if (!currentMatch.isTest) {
+                if (idx === 1) {
+                    const target = currentMatch.innings[0].runs + 1;
+                    if (inn.runs >= target) {
+                        finishMatch();
+                        return;
+                    }
+                }
+                if (allOut || oversDone) {
+                    if (idx === 0) {
+                        startNextInnings();
+                    } else {
+                        finishMatch();
+                    }
+                }
+            } else {
+                if (idx === 3) {
+                    const oppTotal = getPlayerTotals(currentMatch, inn.bowling, 4);
+                    const batTotal = getPlayerTotals(currentMatch, inn.batting, 4);
+                    if (batTotal > oppTotal) {
+                        finishMatch();
+                        return;
+                    }
+                }
+                if (allOut || oversDone) {
+                    if (idx < 3) {
+                        if (idx === 2) {
+                            const batTotal = getPlayerTotals(currentMatch, inn.batting, 3);
+                            const oppTotal = getPlayerTotals(currentMatch, inn.bowling, 3);
+                            if (batTotal < oppTotal) {
+                                // Check if opponent already batted twice
+                                const oppInningsCount = currentMatch.innings.filter((i) => i.batting === inn.bowling).length;
+                                if (oppInningsCount === 2) {
+                                    finishMatch();
+                                    return;
+                                }
+                            }
+                        }
+                        startNextInnings();
+                    } else {
+                        finishMatch();
+                    }
+                }
+            }
+        }
+
+        function startNextInnings() {
+            const prev = getCurrentInnings();
+            currentMatch.innings.push(createEmptyInnings(prev.bowling, prev.batting));
+            currentMatch.currentInningsIndex += 1;
+            showToast(`${formatOrdinal(currentMatch.currentInningsIndex + 1)} Innings started`);
+        }
+
+        async function confirmEndInnings() {
+            if (!currentMatch || currentMatch.status === 'finished') return;
+            const isLast = (!currentMatch.isTest && currentMatch.currentInningsIndex === 1) ||
+                           (currentMatch.isTest && currentMatch.currentInningsIndex === 3);
+            const ok = await showDialog({
+                title: isLast ? 'Finish Match?' : 'End Innings?',
+                message: isLast
+                    ? 'End this innings and calculate the final result?'
+                    : 'Close the current innings and switch batting sides?',
+                confirmText: isLast ? 'Finish' : 'Next Innings'
+            });
+            if (!ok) return;
+            getCurrentInnings().declared = true;
+            if (isLast) finishMatch();
+            else startNextInnings();
+            syncToCloud();
+            renderAll();
+        }
+
+        function finishMatch() {
+            const p1 = currentMatch.p1;
+            const p2 = currentMatch.p2;
+            const p1Runs = getPlayerTotals(currentMatch, p1);
+            const p2Runs = getPlayerTotals(currentMatch, p2);
+            const lastInn = getCurrentInnings();
+            const wktsLeft = Math.max(0, currentMatch.maxWickets - lastInn.wickets);
+
+            let winner = 'Tie';
+            let resultText = 'Match Tied';
+
+            if (p1Runs > p2Runs) {
+                winner = p1;
+                resultText = (lastInn.batting === p1)
+                    ? `${p1} won by ${wktsLeft} ${wktsLeft === 1 ? 'wicket' : 'wickets'}`
+                    : `${p1} won by ${p1Runs - p2Runs} ${p1Runs - p2Runs === 1 ? 'run' : 'runs'}`;
+            } else if (p2Runs > p1Runs) {
+                winner = p2;
+                resultText = (lastInn.batting === p2)
+                    ? `${p2} won by ${wktsLeft} ${wktsLeft === 1 ? 'wicket' : 'wickets'}`
+                    : `${p2} won by ${p2Runs - p1Runs} ${p2Runs - p1Runs === 1 ? 'run' : 'runs'}`;
+            }
+            if (currentMatch.isTest) resultText += ' (Test)';
+
+            currentMatch.status = 'finished';
+            currentMatch.winner = winner;
+            currentMatch.resultText = resultText;
+
+            const record = {
+                id: currentMatch.id,
+                p1: currentMatch.p1,
+                p2: currentMatch.p2,
+                isTest: currentMatch.isTest,
+                maxOvers: currentMatch.maxOvers,
+                maxWickets: currentMatch.maxWickets,
+                winner,
+                resultText,
+                innings: JSON.parse(JSON.stringify(currentMatch.innings))
+            };
+
+            const existingIdx = matchHistory.findIndex((m) => m.id === record.id);
+            if (existingIdx !== -1) matchHistory[existingIdx] = record;
+            else matchHistory.push(record);
+
+            addKnownPlayer(p1);
+            addKnownPlayer(p2);
+            syncToCloud();
+            renderAll();
+        }
+
+        // ---- Render Live Tab ----
+        function renderLiveTab() {
+            if (!currentMatch) return;
+            const inn = getCurrentInnings();
+            const overMeta = currentMatch.maxOvers > 0 ? `${currentMatch.maxOvers} Overs` : 'Unlimited Overs';
+            const modeMeta = currentMatch.isTest ? 'Test • ' : '';
+            document.getElementById('headerMetaText').textContent = `${modeMeta}${overMeta} • ${currentMatch.maxWickets} Wkts`;
+
+            document.getElementById('inningsBadge').textContent = `${formatOrdinal(currentMatch.currentInningsIndex + 1)} Inn`;
+            document.getElementById('battingTeamName').textContent = inn.batting;
+            document.getElementById('bowlingTeamName').textContent = inn.bowling;
+            document.getElementById('freeHitBadge').classList.toggle('hidden', !inn.freeHit);
+
+            document.getElementById('scoreDisplay').textContent = `${inn.runs}/${inn.wickets}`;
+            document.getElementById('oversDisplay').textContent = formatOvers(inn.legalBalls);
+            document.getElementById('maxOversInline').textContent = currentMatch.maxOvers > 0 ? `/${currentMatch.maxOvers}` : '';
+
+            const crr = inn.legalBalls > 0 ? ((inn.runs / inn.legalBalls) * 6).toFixed(2) : '0.00';
+            document.getElementById('crrDisplay').textContent = crr;
+            document.getElementById('extrasDisplay').textContent = String(inn.extras);
+
+            // Situation Banner
+            const banner = document.getElementById('situationBanner');
+            const sitText = document.getElementById('situationText');
+            const rrrEl = document.getElementById('rrrDisplay');
+            banner.classList.add('hidden');
+            rrrEl.textContent = '';
+
+            if (!currentMatch.isTest && currentMatch.currentInningsIndex === 1 && currentMatch.status === 'live') {
+                const target = currentMatch.innings[0].runs + 1;
+                const need = Math.max(0, target - inn.runs);
+                const ballsLeft = currentMatch.maxOvers > 0 ? Math.max(0, currentMatch.maxOvers * 6 - inn.legalBalls) : null;
+                sitText.textContent = ballsLeft !== null
+                    ? `Target ${target} • Need ${need} off ${ballsLeft} balls`
+                    : `Target ${target} • Need ${need} runs`;
+                if (ballsLeft && ballsLeft > 0) {
+                    rrrEl.textContent = `RRR ${((need / ballsLeft) * 6).toFixed(2)}`;
+                }
+                banner.classList.remove('hidden');
+            } else if (currentMatch.isTest && currentMatch.currentInningsIndex >= 1 && currentMatch.status === 'live') {
+                const batTot = getPlayerTotals(currentMatch, inn.batting);
+                const oppTot = getPlayerTotals(currentMatch, inn.bowling);
+                const diff = batTot - oppTot;
+                if (currentMatch.currentInningsIndex === 3) {
+                    const need = Math.max(0, oppTot - batTot + 1);
+                    sitText.textContent = `Target ${oppTot + 1} • Need ${need} runs to win`;
+                } else {
+                    sitText.textContent = diff > 0
+                        ? `${inn.batting} leads by ${diff} runs`
+                        : diff < 0
+                            ? `${inn.batting} trails by ${Math.abs(diff)} runs`
+                            : 'Scores level';
+                }
+                banner.classList.remove('hidden');
+            }
+
+            // Test Match Innings Strip
+            const strip = document.getElementById('testInningsStrip');
+            if (currentMatch.isTest && currentMatch.innings.length > 1) {
+                strip.classList.remove('hidden');
+                strip.innerHTML = currentMatch.innings.slice(0, -1).map((i, idx) =>
+                    `<span class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-medium">
+                        ${idx + 1}: <b>${escapeHtml(i.batting)}</b> ${i.runs}/${i.wickets} (${formatOvers(i.legalBalls)})
+                    </span>`
+                ).join('');
+            } else {
+                strip.classList.add('hidden');
+            }
+
+            // This Over Balls
+            const overIdx = Math.floor(inn.legalBalls / 6);
+            let currentOverBalls = inn.balls.filter((b) => b.overNumber === overIdx);
+            if (currentOverBalls.length === 0 && inn.balls.length > 0 && inn.legalBalls % 6 === 0) {
+                currentOverBalls = inn.balls.filter((b) => b.overNumber === overIdx - 1);
+            }
+            const ballsEl = document.getElementById('thisOverBalls');
+            if (currentOverBalls.length === 0) {
+                ballsEl.innerHTML = '<span class="text-xs text-slate-400">No balls yet</span>';
+            } else {
+                ballsEl.innerHTML = currentOverBalls.map((b) => {
+                    let cls = 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-100';
+                    if (b.type === 'wicket') cls = 'bg-rose-500 text-white';
+                    else if (b.runs === 4 && b.type === 'run') cls = 'bg-sky-500 text-white';
+                    else if (b.runs === 6 && b.type === 'run') cls = 'bg-emerald-500 text-white';
+                    else if (b.type === 'wide' || b.type === 'noball') cls = 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30';
+                    return `<span class="w-7 h-7 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 ${cls}">${escapeHtml(b.label)}</span>`;
+                }).join('');
+            }
+
+            // Declare vs End label
+            document.getElementById('declareBtnLabel').textContent = currentMatch.isTest ? 'Declare / End' : 'End Innings';
+
+            // Finished card toggle
+            const isFinished = currentMatch.status === 'finished';
+            document.getElementById('scoringPad').classList.toggle('hidden', isFinished);
+            document.getElementById('matchFinishedCard').classList.toggle('hidden', !isFinished);
+            if (isFinished) {
+                document.getElementById('matchFinishedResult').textContent = currentMatch.resultText;
+            }
+        }
+
+        // ---- Render Overs Tab ----
+        function renderOversTab() {
+            const container = document.getElementById('oversBreakdownContainer');
+            if (!currentMatch) return;
+
+            container.innerHTML = currentMatch.innings.map((inn, idx) => {
+                const grouped = {};
+                inn.balls.forEach((b) => {
+                    if (!grouped[b.overNumber]) grouped[b.overNumber] = [];
+                    grouped[b.overNumber].push(b);
+                });
+                const overKeys = Object.keys(grouped).map(Number).sort((a, b) => a - b);
+
+                const oversHtml = overKeys.length === 0
+                    ? '<div class="text-xs text-slate-400 py-2">No balls recorded in this innings.</div>'
+                    : overKeys.map((ov) => {
+                        const balls = grouped[ov];
+                        const overRuns = balls.reduce((s, b) => s + b.runs + b.extras, 0);
+                        const overWkts = balls.reduce((s, b) => s + b.wicket, 0);
+                        return `
+                            <div class="flex items-center justify-between gap-2 py-2 border-t border-slate-100 dark:border-slate-800/70">
+                                <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 w-14 shrink-0">Ov ${ov + 1}</div>
+                                <div class="flex flex-wrap gap-1 flex-1">
+                                    ${balls.map((b) => `<span class="px-1.5 py-0.5 rounded text-[11px] font-bold ${
+                                        b.type === 'wicket' ? 'bg-rose-500 text-white' :
+                                        b.runs === 6 ? 'bg-emerald-500/20 text-emerald-500' :
+                                        b.runs === 4 ? 'bg-sky-500/20 text-sky-500' :
+                                        'bg-slate-100 dark:bg-slate-800'
+                                    }">${escapeHtml(b.label)}</span>`).join('')}
+                                </div>
+                                <div class="text-xs font-bold tabular-nums shrink-0">${overRuns}/${overWkts}</div>
+                            </div>
+                        `;
+                    }).join('');
+
+                return `
+                    <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <span class="text-[11px] font-semibold text-emerald-500 uppercase">${formatOrdinal(idx + 1)} Innings</span>
+                                <h3 class="text-sm font-bold">${escapeHtml(inn.batting)}</h3>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-lg font-extrabold tabular-nums">${inn.runs}/${inn.wickets}</div>
+                                <div class="text-[11px] text-slate-400">${formatOvers(inn.legalBalls)} ov • Ext ${inn.extras}</div>
+                            </div>
+                        </div>
+                        <div>${oversHtml}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ---- Stats Calculation ----
+        function computePlayerStats(name) {
+            let matches = 0, wins = 0, losses = 0, ties = 0;
+            let runs = 0, ballsFaced = 0, timesOut = 0, highest = 0;
+            let wktsTaken = 0, runsConceded = 0, ballsBowled = 0;
+            let defendWins = 0, chaseWins = 0, superOverWins = 0;
+
+            matchHistory.forEach((m) => {
+                if (m.p1 !== name && m.p2 !== name) return;
+                matches += 1;
+                if (m.winner === name) {
+                    wins += 1;
+                    const rt = (m.resultText || '').toLowerCase();
+                    if (rt.includes('super over')) superOverWins += 1;
+                    else if (rt.includes('wicket')) chaseWins += 1;
+                    else defendWins += 1;
+                } else if (m.winner === 'Tie' || m.winner === 'Draw') {
+                    ties += 1;
+                } else {
+                    losses += 1;
+                }
+
+                (m.innings || []).forEach((inn) => {
+                    if (inn.batting === name) {
+                        runs += inn.runs;
+                        ballsFaced += inn.legalBalls;
+                        timesOut += inn.wickets;
+                        if (inn.runs > highest) highest = inn.runs;
+                    }
+                    if (inn.bowling === name) {
+                        wktsTaken += inn.wickets;
+                        runsConceded += inn.runs;
+                        ballsBowled += inn.legalBalls;
+                    }
+                });
+            });
+
+            const avg = timesOut > 0 ? (runs / timesOut).toFixed(2) : (runs > 0 ? `${runs}*` : '0.00');
+            const sr = ballsFaced > 0 ? ((runs / ballsFaced) * 100).toFixed(1) : '0.0';
+            const econ = ballsBowled > 0 ? ((runsConceded / ballsBowled) * 6).toFixed(2) : '0.00';
+            const winPct = matches > 0 ? Math.round((wins / matches) * 100) : 0;
+
+            return { name, matches, wins, losses, ties, winPct, runs, ballsFaced, timesOut, highest, avg, sr, wktsTaken, runsConceded, ballsBowled, econ, defendWins, chaseWins, superOverWins };
+        }
+
+        // ---- Render Stats & D3 Graphs Tab ----
+        function renderStatsTab() {
+            const players = getAllKnownPlayers();
+            const sel1 = document.getElementById('statsP1Select');
+            const sel2 = document.getElementById('statsP2Select');
+
+            const prev1 = sel1.value;
+            const prev2 = sel2.value;
+            const opts = players.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
+            sel1.innerHTML = opts;
+            sel2.innerHTML = opts;
+
+            if (players.includes(prev1)) sel1.value = prev1;
+            else if (players[0]) sel1.value = players[0];
+
+            if (players.includes(prev2) && prev2 !== sel1.value) sel2.value = prev2;
+            else if (players[1]) sel2.value = players[1] === sel1.value ? players[0] : players[1];
+
+            const p1 = sel1.value;
+            const p2 = sel2.value;
+            const isDark = document.documentElement.classList.contains('dark');
+            const textColor = isDark ? '#94a3b8' : '#64748b';
+            const gridColor = isDark ? '#1e293b' : '#e2e8f0';
+            const c1 = '#10b981'; // Emerald
+            const c2 = '#38bdf8'; // Sky
+
+            if (!p1 || !p2) {
+                document.getElementById('statsKpiGrid').innerHTML = '';
+                document.getElementById('chartCumulative').innerHTML = '<div class="h-full flex items-center justify-center text-xs text-slate-400">Add matches to see graphs.</div>';
+                document.getElementById('chartRuns').innerHTML = '';
+                document.getElementById('chartDonut').innerHTML = '';
+                document.getElementById('victoryBreakdown').innerHTML = '';
+                return;
+            }
+
+            const h2h = matchHistory.filter((m) => (m.p1 === p1 && m.p2 === p2) || (m.p1 === p2 && m.p2 === p1));
+            const s1 = computePlayerStats(p1);
+            const s2 = computePlayerStats(p2);
+
+            const p1H2HWins = h2h.filter((m) => m.winner === p1).length;
+            const p2H2HWins = h2h.filter((m) => m.winner === p2).length;
+            const p1WinPct = h2h.length ? Math.round((p1H2HWins / h2h.length) * 100) : 0;
+            const p2WinPct = h2h.length ? Math.round((p2H2HWins / h2h.length) * 100) : 0;
+
+            document.getElementById('statsKpiGrid').innerHTML = `
+                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3">
+                    <div class="text-[11px] text-slate-400">Matches</div>
+                    <div class="text-xl font-extrabold tabular-nums">${h2h.length}</div>
+                </div>
+                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3">
+                    <div class="text-[11px] text-emerald-500 font-semibold truncate">${escapeHtml(p1)} Win %</div>
+                    <div class="text-xl font-extrabold tabular-nums">${p1WinPct}%</div>
+                </div>
+                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3">
+                    <div class="text-[11px] text-sky-500 font-semibold truncate">${escapeHtml(p2)} Win %</div>
+                    <div class="text-xl font-extrabold tabular-nums">${p2WinPct}%</div>
+                </div>
+                <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3">
+                    <div class="text-[11px] text-slate-400">Total Runs</div>
+                    <div class="text-xl font-extrabold tabular-nums">${s1.runs + s2.runs}</div>
+                </div>
+            `;
+
+            document.getElementById('cumLegend').innerHTML = `
+                <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></i>${escapeHtml(p1)}</span>
+                <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></i>${escapeHtml(p2)}</span>
+            `;
+
+            // 1. Cumulative Wins Line Chart
+            const cumEl = document.getElementById('chartCumulative');
+            cumEl.innerHTML = '';
+            if (h2h.length === 0) {
+                cumEl.innerHTML = '<div class="h-full flex items-center justify-center text-xs text-slate-400">No head-to-head matches yet.</div>';
+            } else {
+                let w1 = 0, w2 = 0;
+                const seriesData = [{ idx: 0, w1: 0, w2: 0 }];
+                h2h.forEach((m, i) => {
+                    if (m.winner === p1) w1++;
+                    if (m.winner === p2) w2++;
+                    seriesData.push({ idx: i + 1, w1, w2 });
+                });
+
+                const width = Math.max(260, cumEl.clientWidth || 320);
+                const height = 200;
+                const margin = { top: 10, right: 14, bottom: 24, left: 28 };
+                const svg = d3.select(cumEl).append('svg').attr('viewBox', `0 0 ${width} ${height}`).attr('class', 'w-full h-full');
+                const x = d3.scaleLinear().domain([0, h2h.length]).range([margin.left, width - margin.right]);
+                const y = d3.scaleLinear().domain([0, Math.max(w1, w2, 1) + 1]).nice().range([height - margin.bottom, margin.top]);
+
+                svg.append('g').attr('transform', `translate(${margin.left},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(width - margin.left - margin.right))).call((g) => g.select('.domain').remove()).call((g) => g.selectAll('.tick line').attr('stroke', gridColor)).call((g) => g.selectAll('text').attr('fill', textColor).style('font-size', '10px'));
+                svg.append('g').attr('transform', `translate(0,${height - margin.bottom})`).call(d3.axisBottom(x).ticks(Math.min(h2h.length, 6))).call((g) => g.select('.domain').attr('stroke', gridColor)).call((g) => g.selectAll('text').attr('fill', textColor).style('font-size', '10px'));
+
+                const line1 = d3.line().x((d) => x(d.idx)).y((d) => y(d.w1)).curve(d3.curveMonotoneX);
+                const line2 = d3.line().x((d) => x(d.idx)).y((d) => y(d.w2)).curve(d3.curveMonotoneX);
+
+                svg.append('path').datum(seriesData).attr('fill', 'none').attr('stroke', c1).attr('stroke-width', 2.5).attr('d', line1);
+                svg.append('path').datum(seriesData).attr('fill', 'none').attr('stroke', c2).attr('stroke-width', 2.5).attr('d', line2);
+            }
+
+            // 2. Runs Per Match Bar Chart (Last 15)
+            const runsEl = document.getElementById('chartRuns');
+            runsEl.innerHTML = '';
+            const last15 = h2h.slice(-15);
+            if (last15.length === 0) {
+                runsEl.innerHTML = '<div class="h-full flex items-center justify-center text-xs text-slate-400">No matches yet.</div>';
+            } else {
+                const barData = last15.map((m, i) => ({
+                    label: `#${h2h.length - last15.length + i + 1}`,
+                    r1: (m.innings || []).filter((inn) => inn.batting === p1).reduce((s, inn) => s + inn.runs, 0),
+                    r2: (m.innings || []).filter((inn) => inn.batting === p2).reduce((s, inn) => s + inn.runs, 0)
+                }));
+                const width = Math.max(260, runsEl.clientWidth || 320);
+                const height = 200;
+                const margin = { top: 10, right: 10, bottom: 26, left: 28 };
+                const svg = d3.select(runsEl).append('svg').attr('viewBox', `0 0 ${width} ${height}`).attr('class', 'w-full h-full');
+                const x0 = d3.scaleBand().domain(barData.map((d) => d.label)).range([margin.left, width - margin.right]).padding(0.25);
+                const x1 = d3.scaleBand().domain(['r1', 'r2']).range([0, x0.bandwidth()]).padding(0.08);
+                const maxR = d3.max(barData, (d) => Math.max(d.r1, d.r2)) || 10;
+                const y = d3.scaleLinear().domain([0, maxR]).nice().range([height - margin.bottom, margin.top]);
+
+                svg.append('g').attr('transform', `translate(${margin.left},0)`).call(d3.axisLeft(y).ticks(4).tickSize(-(width - margin.left - margin.right))).call((g) => g.select('.domain').remove()).call((g) => g.selectAll('.tick line').attr('stroke', gridColor)).call((g) => g.selectAll('text').attr('fill', textColor).style('font-size', '10px'));
+                svg.append('g').attr('transform', `translate(0,${height - margin.bottom})`).call(d3.axisBottom(x0)).call((g) => g.select('.domain').attr('stroke', gridColor)).call((g) => g.selectAll('text').attr('fill', textColor).style('font-size', '9px'));
+
+                const grp = svg.selectAll('.grp').data(barData).enter().append('g').attr('transform', (d) => `translate(${x0(d.label)},0)`);
+                grp.append('rect').attr('x', x1('r1')).attr('y', (d) => y(d.r1)).attr('width', x1.bandwidth()).attr('height', (d) => y(0) - y(d.r1)).attr('rx', 2).attr('fill', c1);
+                grp.append('rect').attr('x', x1('r2')).attr('y', (d) => y(d.r2)).attr('width', x1.bandwidth()).attr('height', (d) => y(0) - y(d.r2)).attr('rx', 2).attr('fill', c2);
+            }
+
+            // 3. Win Share Donut
+            const donutEl = document.getElementById('chartDonut');
+            donutEl.innerHTML = '';
+            const totalWins = p1H2HWins + p2H2HWins;
+            if (totalWins === 0) {
+                donutEl.innerHTML = '<div class="text-xs text-slate-400">No decisive wins yet.</div>';
+            } else {
+                const size = 160;
+                const radius = 68;
+                const svg = d3.select(donutEl).append('svg').attr('width', size).attr('height', size).append('g').attr('transform', `translate(${size / 2},${size / 2})`);
+                const pie = d3.pie().value((d) => d.val).sort(null);
+                const arc = d3.arc().innerRadius(42).outerRadius(radius).cornerRadius(4);
+                svg.selectAll('path').data(pie([{ val: p1H2HWins, color: c1 }, { val: p2H2HWins, color: c2 }])).enter().append('path').attr('d', arc).attr('fill', (d) => d.data.color);
+                svg.append('text').attr('text-anchor', 'middle').attr('dy', '-0.1em').attr('fill', isDark ? '#f8fafc' : '#0f172a').style('font-size', '16px').style('font-weight', '800').text(`${p1H2HWins}-${p2H2HWins}`);
+                svg.append('text').attr('text-anchor', 'middle').attr('dy', '1.3em').attr('fill', textColor).style('font-size', '10px').text('Head to Head');
+            }
+
+            // 4. Victory Method Breakdown
+            document.getElementById('victoryBreakdown').innerHTML = [s1, s2].map((s, idx) => `
+                <div class="space-y-1">
+                    <div class="flex justify-between text-xs font-semibold">
+                        <span class="${idx === 0 ? 'text-emerald-500' : 'text-sky-500'}">${escapeHtml(s.name)}</span>
+                        <span class="text-slate-400">${s.wins} wins</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5 text-center">
+                        <div class="rounded-xl bg-slate-100 dark:bg-slate-800/70 py-1.5"><div class="text-xs font-bold">${s.defendWins}</div><div class="text-[10px] text-slate-400">Defending</div></div>
+                        <div class="rounded-xl bg-slate-100 dark:bg-slate-800/70 py-1.5"><div class="text-xs font-bold">${s.chaseWins}</div><div class="text-[10px] text-slate-400">Chasing</div></div>
+                        <div class="rounded-xl bg-slate-100 dark:bg-slate-800/70 py-1.5"><div class="text-xs font-bold">${s.superOverWins}</div><div class="text-[10px] text-slate-400">Super Ov</div></div>
+                    </div>
+                </div>
+            `).join('');
+
+            // 5. Career Comparison Table
+            document.getElementById('comparisonHead').innerHTML = `
+                <tr>
+                    <th class="text-left py-2 font-semibold">Metric</th>
+                    <th class="text-right py-2 font-semibold text-emerald-500">${escapeHtml(p1)}</th>
+                    <th class="text-right py-2 font-semibold text-sky-500">${escapeHtml(p2)}</th>
+                </tr>
+            `;
+            const rows = [
+                ['Total Runs', s1.runs, s2.runs],
+                ['Batting Average', s1.avg, s2.avg],
+                ['Strike Rate', s1.sr, s2.sr],
+                ['Highest Score', s1.highest, s2.highest],
+                ['Wickets Taken', s1.wktsTaken, s2.wktsTaken],
+                ['Bowling Economy', s1.econ, s2.econ]
+            ];
+            document.getElementById('comparisonBody').innerHTML = rows.map(([label, v1, v2]) => `
+                <tr>
+                    <td class="py-2 text-slate-500 dark:text-slate-400">${label}</td>
+                    <td class="py-2 text-right font-bold tabular-nums">${v1}</td>
+                    <td class="py-2 text-right font-bold tabular-nums">${v2}</td>
+                </tr>
+            `).join('');
+        }
+
+        // ---- Render History Tab ----
+        function renderHistoryTab() {
+            const knownPlayers = getAllKnownPlayers();
+            const leaderboard = knownPlayers
+                .map((p) => computePlayerStats(p))
+                .sort((a, b) => b.wins - a.wins || b.runs - a.runs || b.matches - a.matches);
+
+            // Head-to-Head Card
+            const h2hEl = document.getElementById('h2hCard');
+            if (leaderboard.length >= 2) {
+                const a = leaderboard[0];
+                const b = leaderboard[1];
+                h2hEl.innerHTML = `
+                    <div class="flex items-center justify-between text-center">
+                        <div class="flex-1 min-w-0">
+                            <div class="text-xs font-semibold text-emerald-500 truncate">${escapeHtml(a.name)}</div>
+                            <div class="text-3xl font-extrabold tabular-nums">${a.wins}</div>
+                            <div class="text-[11px] text-slate-400">${a.runs} runs</div>
+                        </div>
+                        <div class="px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Series</div>
+                        <div class="flex-1 min-w-0">
+                            <div class="text-xs font-semibold text-sky-500 truncate">${escapeHtml(b.name)}</div>
+                            <div class="text-3xl font-extrabold tabular-nums">${b.wins}</div>
+                            <div class="text-[11px] text-slate-400">${b.runs} runs</div>
+                        </div>
+                    </div>
+                `;
+            } else {
+                h2hEl.innerHTML = '<div class="text-xs text-center text-slate-400 py-2">No series data yet.</div>';
+            }
+
+            // Standings List
+            document.getElementById('playerCountLabel').textContent = `${leaderboard.length} players`;
+            const standingsEl = document.getElementById('standingsList');
+            if (leaderboard.length === 0) {
+                standingsEl.innerHTML = '<div class="text-xs text-slate-400 py-3 text-center">No players saved.</div>';
+            } else {
+                standingsEl.innerHTML = leaderboard.map((s) => `
+                    <div class="flex items-center justify-between py-2.5 gap-2">
+                        <div class="min-w-0">
+                            <div class="text-sm font-bold truncate">${escapeHtml(s.name)}</div>
+                            <div class="text-[11px] text-slate-400">${s.matches}M • ${s.wins}W • ${s.runs} runs</div>
+                        </div>
+                        <button onclick="confirmRemovePlayer('${escapeHtml(s.name).replace(/'/g, "\\'")}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors" title="Remove player">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                        </button>
+                    </div>
+                `).join('');
+            }
+
+            // Previous Matches List
+            document.getElementById('matchCountLabel').textContent = `${matchHistory.length} matches`;
+            const listEl = document.getElementById('matchHistoryList');
+            if (matchHistory.length === 0) {
+                listEl.innerHTML = '<div class="text-xs text-slate-400 py-4 text-center">No previous matches logged.</div>';
+            } else {
+                listEl.innerHTML = [...matchHistory].reverse().map((m) => {
+                    const overLabel = m.isTest ? 'Test' : (m.maxOvers > 0 ? `${m.maxOvers} Ov` : 'Unlimited');
+                    const i1 = m.innings[0];
+                    const i2 = m.innings[1];
+                    const summary = i1 && i2 ? `${i1.batting} ${i1.runs}/${i1.wickets} vs ${i2.batting} ${i2.runs}/${i2.wickets}` : '';
+                    return `
+                        <div class="flex items-center justify-between py-2.5 gap-2">
+                            <button onclick="openViewMatchModal('${escapeHtml(m.id)}')" class="flex-1 text-left min-w-0 hover:opacity-80 transition-opacity">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-xs font-bold truncate">${escapeHtml(m.resultText || `${m.p1} vs ${m.p2}`)}</span>
+                                    <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 shrink-0">${overLabel}</span>
+                                </div>
+                                <div class="text-[11px] text-slate-400 truncate mt-0.5">${escapeHtml(summary)}</div>
+                            </button>
+                            <button onclick="confirmDeleteMatch('${escapeHtml(m.id)}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 shrink-0" title="Delete match">
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                            </button>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        function renderAll() {
+            renderLiveTab();
+            if (!document.getElementById('tab-overs').classList.contains('hidden')) renderOversTab();
+            if (!document.getElementById('tab-stats').classList.contains('hidden')) renderStatsTab();
+            if (!document.getElementById('tab-history').classList.contains('hidden')) renderHistoryTab();
+        }
+
+        // ---- Modal Actions ----
+        function setSetupFormat(isTest) {
+            setupIsTest = isTest;
+            const lim = document.getElementById('fmtLimitedBtn');
+            const tst = document.getElementById('fmtTestBtn');
+            const active = 'border-emerald-500 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400';
+            const idle = 'border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400';
+            lim.className = `py-2 rounded-xl text-xs font-semibold border transition-colors ${!isTest ? active : idle}`;
+            tst.className = `py-2 rounded-xl text-xs font-semibold border transition-colors ${isTest ? active : idle}`;
+            if (isTest && Number(document.getElementById('setupOvers').value) === 2) {
+                document.getElementById('setupOvers').value = 0;
+            }
+        }
+
+        function renderModalPlayerChips() {
+            const container = document.getElementById('modalPlayersChips');
+            if (savedPlayers.length === 0) {
+                container.innerHTML = '<span class="text-xs text-slate-400">No saved players yet.</span>';
+                return;
+            }
+            container.innerHTML = savedPlayers.map((p) => `
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-medium">
+                    <button type="button" onclick="pickPlayerForSetup('${escapeHtml(p).replace(/'/g, "\\'")}')">${escapeHtml(p)}</button>
+                    <button type="button" onclick="confirmRemovePlayer('${escapeHtml(p).replace(/'/g, "\\'")}')" class="text-slate-400 hover:text-rose-500 text-[10px]">✕</button>
+                </span>
+            `).join('');
+        }
+
+        function pickPlayerForSetup(name) {
+            if (nextQuickFillSlot === 1) {
+                document.getElementById('setupP1').value = name;
+                nextQuickFillSlot = 2;
+            } else {
+                document.getElementById('setupP2').value = name;
+                nextQuickFillSlot = 1;
+            }
+        }
+
+        function addPlayerFromModal() {
+            const inp = document.getElementById('quickAddPlayerInput');
+            const name = inp.value.trim();
+            if (!name) return;
+            addKnownPlayer(name);
+            inp.value = '';
+            renderModalPlayerChips();
+            syncToCloud();
+        }
+
+        function openNewMatchModal() {
+            document.getElementById('setupP1').value = currentMatch?.p1 || savedPlayers[0] || 'Player 1';
+            document.getElementById('setupP2').value = currentMatch?.p2 || savedPlayers[1] || 'Player 2';
+            document.getElementById('setupOvers').value = currentMatch?.maxOvers ?? 2;
+            document.getElementById('setupWickets').value = currentMatch?.maxWickets ?? 2;
+            setSetupFormat(!!currentMatch?.isTest);
+            renderModalPlayerChips();
+            document.getElementById('newMatchModal').classList.remove('hidden');
+        }
+
+        function startNewMatch() {
+            const p1 = document.getElementById('setupP1').value.trim() || 'Player 1';
+            const p2 = document.getElementById('setupP2').value.trim() || 'Player 2';
+            const maxOvers = Math.max(0, parseInt(document.getElementById('setupOvers').value, 10) || 0);
+            const maxWickets = Math.max(1, Math.min(10, parseInt(document.getElementById('setupWickets').value, 10) || 2));
+            addKnownPlayer(p1);
+            addKnownPlayer(p2);
+            currentMatch = createDefaultMatch(p1, p2, maxOvers, maxWickets, setupIsTest);
+            closeModal('newMatchModal');
+            switchTab('live');
+            syncToCloud();
+            renderAll();
+            showToast('Match started');
+        }
+
+        function openEditOversModal() {
+            if (!currentMatch) return;
+            document.getElementById('editOversInput').value = currentMatch.maxOvers;
+            document.getElementById('editOversModal').classList.remove('hidden');
+        }
+
+        function applyMidMatchOvers() {
+            if (!currentMatch) return;
+            currentMatch.maxOvers = Math.max(0, parseInt(document.getElementById('editOversInput').value, 10) || 0);
+            closeModal('editOversModal');
+            syncToCloud();
+            renderLiveTab();
+            showToast('Overs updated');
+        }
+
+        function openPastMatchModal() {
+            document.getElementById('pastP1').value = savedPlayers[0] || '';
+            document.getElementById('pastP2').value = savedPlayers[1] || '';
+            document.getElementById('pastTotalOvers').value = '';
+            document.getElementById('pastIsTest').checked = false;
+            document.getElementById('pastMatchModal').classList.remove('hidden');
+        }
+
+        function savePastMatch() {
+            const p1 = document.getElementById('pastP1').value.trim();
+            const p2 = document.getElementById('pastP2').value.trim();
+            if (!p1 || !p2) {
+                showToast('Enter both player names');
+                return;
+            }
+            const rawOv = document.getElementById('pastTotalOvers').value.trim();
+            const maxOvers = rawOv === '' ? 0 : Math.max(0, parseInt(rawOv, 10) || 0);
+            const isTest = document.getElementById('pastIsTest').checked;
+
+            const r1 = Math.max(0, parseInt(document.getElementById('pastP1Runs').value, 10) || 0);
+            const w1 = Math.max(0, parseInt(document.getElementById('pastP1Wkts').value, 10) || 0);
+            const b1 = parseOversToBalls(document.getElementById('pastP1Overs').value);
+
+            const r2 = Math.max(0, parseInt(document.getElementById('pastP2Runs').value, 10) || 0);
+            const w2 = Math.max(0, parseInt(document.getElementById('pastP2Wkts').value, 10) || 0);
+            const b2 = parseOversToBalls(document.getElementById('pastP2Overs').value);
+
+            let winner = 'Tie';
+            let resultText = 'Match Tied';
+            if (r1 > r2) {
+                winner = p1;
+                resultText = `${p1} won by ${r1 - r2} ${r1 - r2 === 1 ? 'run' : 'runs'}`;
+            } else if (r2 > r1) {
+                winner = p2;
+                resultText = `${p2} won`;
+            }
+            if (isTest) resultText += ' (Test)';
+
+            matchHistory.push({
+                id: `past_${Date.now()}`,
+                p1,
+                p2,
+                isTest,
+                maxOvers,
+                maxWickets: Math.max(w1, w2, 2),
+                winner,
+                resultText,
+                innings: [
+                    { batting: p1, bowling: p2, runs: r1, wickets: w1, legalBalls: b1, extras: 0, freeHit: false, declared: false, balls: [] },
+                    { batting: p2, bowling: p1, runs: r2, wickets: w2, legalBalls: b2, extras: 0, freeHit: false, declared: false, balls: [] }
+                ]
+            });
+
+            addKnownPlayer(p1);
+            addKnownPlayer(p2);
+            closeModal('pastMatchModal');
+            syncToCloud();
+            renderAll();
+            showToast('Previous match added');
+        }
+
+        function openViewMatchModal(id) {
+            const m = matchHistory.find((x) => x.id === id);
+            if (!m) return;
+            const overLabel = m.isTest ? 'Test Match' : (m.maxOvers > 0 ? `${m.maxOvers} Overs` : 'Unlimited Overs');
+            document.getElementById('viewMatchTitle').textContent = `${m.p1} vs ${m.p2}`;
+            document.getElementById('viewMatchBody').innerHTML = `
+                <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-3 text-center">
+                    <div class="text-xs font-bold text-emerald-600 dark:text-emerald-400">${escapeHtml(m.resultText)}</div>
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${overLabel}</div>
+                </div>
+                <div class="space-y-2">
+                    ${(m.innings || []).map((inn, idx) => `
+                        <div class="flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/70">
+                            <div>
+                                <div class="text-[10px] uppercase text-slate-400 font-semibold">${formatOrdinal(idx + 1)} Innings</div>
+                                <div class="font-bold">${escapeHtml(inn.batting)}</div>
+                            </div>
+                            <div class="text-right tabular-nums">
+                                <div class="font-extrabold">${inn.runs}/${inn.wickets}</div>
+                                <div class="text-[11px] text-slate-400">${formatOvers(inn.legalBalls)} ov</div>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            document.getElementById('viewMatchDeleteBtn').onclick = () => {
+                closeModal('viewMatchModal');
+                confirmDeleteMatch(id);
+            };
+            document.getElementById('viewMatchModal').classList.remove('hidden');
+        }
+
+        async function confirmDeleteMatch(id) {
+            const ok = await showDialog({
+                title: 'Delete Match?',
+                message: 'This match will be permanently removed from your history and stats.',
+                confirmText: 'Delete',
+                danger: true
+            });
+            if (!ok) return;
+            matchHistory = matchHistory.filter((m) => m.id !== id);
+            syncToCloud();
+            renderAll();
+            showToast('Match deleted');
+        }
+
+        async function confirmRemovePlayer(name) {
+            const hasMatches = matchHistory.some((m) => m.p1 === name || m.p2 === name);
+            const ok = await showDialog({
+                title: `Remove ${name}?`,
+                message: hasMatches
+                    ? `Removing ${name} will also delete all recorded matches involving ${name}.`
+                    : `Remove ${name} from your saved players roster?`,
+                confirmText: 'Remove',
+                danger: true
+            });
+            if (!ok) return;
+            savedPlayers = savedPlayers.filter((p) => p !== name);
+            if (hasMatches) {
+                matchHistory = matchHistory.filter((m) => m.p1 !== name && m.p2 !== name);
+            }
+            renderModalPlayerChips();
+            syncToCloud();
+            renderAll();
+            showToast(`Removed ${name}`);
+        }
+
+        async function confirmResetAllData() {
+            const ok = await showDialog({
+                title: 'Reset All Data?',
+                message: 'This will permanently clear the active match, all match history, and all saved players.',
+                confirmText: 'Reset Everything',
+                danger: true
+            });
+            if (!ok) return;
+            matchHistory = [];
+            savedPlayers = [];
+            currentMatch = createDefaultMatch('Player 1', 'Player 2', 2, 2, false);
+            syncToCloud();
+            renderAll();
+            showToast('All data reset');
+        }
+
+        // ---- Export / Import JSON ----
+        function exportAllData() {
+            const blob = new Blob([JSON.stringify({ savedPlayers, matchHistory, currentMatch }, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'crease_cricket_backup.json';
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Backup exported');
+        }
+
+        function importAllData(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (Array.isArray(parsed.matchHistory)) matchHistory = parsed.matchHistory;
+                    if (Array.isArray(parsed.savedPlayers)) savedPlayers = parsed.savedPlayers;
+                    if (parsed.currentMatch) currentMatch = parsed.currentMatch;
+                    syncToCloud();
+                    renderAll();
+                    showToast('Backup imported');
+                } catch (err) {
+                    await showDialog({ title: 'Import Failed', message: 'Invalid JSON backup file.', showCancel: false });
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        // ---- Auth Modal Handlers ----
+        function openAuthModal() {
+            document.getElementById('authErrorMsg').classList.add('hidden');
+            document.getElementById('authConfigHint').classList.toggle('hidden', !!window.cloudSync?.configured);
+            window.updateAuthUI(window.cloudSync?.user || null);
+            document.getElementById('authModal').classList.remove('hidden');
+        }
+
+        window.updateAuthUI = function(user) {
+            const dot = document.getElementById('authStatusDot');
+            const lbl = document.getElementById('authBtnLabel');
+            const outView = document.getElementById('authSignedOutView');
+            const inView = document.getElementById('authSignedInView');
+
+            if (user && !user.isAnonymous) {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                lbl.textContent = 'Synced';
+                outView.classList.add('hidden');
+                inView.classList.remove('hidden');
+                document.getElementById('authUserEmail').textContent = user.email || 'Connected Account';
+                document.getElementById('authUserId').textContent = `UID: ${user.uid}`;
+            } else if (user && user.isAnonymous) {
+                dot.className = 'w-2 h-2 rounded-full bg-sky-400';
+                lbl.textContent = 'Sign In';
+                outView.classList.remove('hidden');
+                inView.classList.add('hidden');
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+                lbl.textContent = 'Sign In';
+                outView.classList.remove('hidden');
+                inView.classList.add('hidden');
+            }
+        };
+
+        function showAuthError(msg) {
+            const el = document.getElementById('authErrorMsg');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+        }
+
+        async function handleEmailSignIn() {
+            const email = document.getElementById('authEmail').value.trim();
+            const pw = document.getElementById('authPassword').value;
+            try {
+                await window.cloudSync.emailSignIn(email, pw);
+                closeModal('authModal');
+                showToast('Signed in & syncing');
+            } catch (err) {
+                showAuthError(err.message);
+            }
+        }
+
+        async function handleEmailSignUp() {
+            const email = document.getElementById('authEmail').value.trim();
+            const pw = document.getElementById('authPassword').value;
+            try {
+                await window.cloudSync.emailSignUp(email, pw);
+                syncToCloud();
+                closeModal('authModal');
+                showToast('Account created');
+            } catch (err) {
+                showAuthError(err.message);
+            }
+        }
+
+        async function handleGoogleSignIn() {
+            try {
+                await window.cloudSync.googleSignIn();
+                closeModal('authModal');
+                showToast('Signed in with Google');
+            } catch (err) {
+                showAuthError(err.message);
+            }
+        }
+
+        async function handlePasswordReset() {
+            const email = document.getElementById('authEmail').value.trim();
+            if (!email) return showAuthError('Enter your email first.');
+            try {
+                await window.cloudSync.resetPassword(email);
+                showToast('Password reset email sent');
+            } catch (err) {
+                showAuthError(err.message);
+            }
+        }
+
+        async function handleSignOut() {
+            await window.cloudSync.signOut();
+            closeModal('authModal');
+            showToast('Signed out');
+        }
+
+        // ---- App Bootstrap ----
+        window.onload = function() {
+            currentMatch = createDefaultMatch('Anant', 'Dedu', 2, 2, false);
+            if (!matchHistory.length) {
+                matchHistory = buildInitialMatches();
+            }
+            switchTab('live');
+            renderAll();
+        };
+    </script>
+</body>
+</html>
