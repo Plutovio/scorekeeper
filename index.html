@@ -571,8 +571,9 @@
                     try {
                         window.pendingCloudPayload = null;
                         window.isSavingToCloud = true;
+                        const cleanPayload = JSON.parse(JSON.stringify(payload));
                         await setDoc(getStateDocRef(auth.currentUser.uid), {
-                            ...payload,
+                            ...cleanPayload,
                             updatedAt: Date.now()
                         });
                     } catch (err) {
@@ -656,6 +657,8 @@
         let setupIsTest = false;
         let nextQuickFillSlot = 1;
         let isApplyingRemote = false;
+        let hasLoadedRemoteState = false;
+        let hasUserModifiedState = false;
 
         // ---- Utility Helpers ----
         function escapeHtml(str) {
@@ -732,6 +735,7 @@
 
         function syncToCloud() {
             if (isApplyingRemote) return;
+            hasUserModifiedState = true;
             const payload = {
                 currentMatch,
                 matchHistory,
@@ -748,6 +752,7 @@
         window.applyRemoteState = function(data) {
             if (!data) return;
             isApplyingRemote = true;
+            hasLoadedRemoteState = true;
             try {
                 if (data.currentMatch) currentMatch = data.currentMatch;
                 if (Array.isArray(data.matchHistory)) matchHistory = data.matchHistory;
@@ -1968,8 +1973,10 @@
 
         // ---- App Bootstrap ----
         window.onload = function() {
-            currentMatch = createDefaultMatch('Anant', 'Dedu', 2, 2, false);
-            if (!matchHistory.length) {
+            if (!currentMatch) {
+                currentMatch = createDefaultMatch('Anant', 'Dedu', 2, 2, false);
+            }
+            if (!hasLoadedRemoteState && !hasUserModifiedState && matchHistory.length === 0) {
                 matchHistory = buildInitialMatches();
             }
             switchTab('live');
