@@ -564,8 +564,12 @@
                 const getStateDocRef = (uid) => doc(db, 'artifacts', appId, 'users', uid, 'crease', 'state');
 
                 window.cloudSync.saveState = async (payload) => {
-                    if (!auth?.currentUser) return;
+                    if (!auth?.currentUser) {
+                        window.pendingCloudPayload = payload;
+                        return;
+                    }
                     try {
+                        window.pendingCloudPayload = null;
                         await setDoc(getStateDocRef(auth.currentUser.uid), {
                             ...payload,
                             updatedAt: Date.now()
@@ -581,12 +585,25 @@
                 window.cloudSync.resetPassword = (email) => sendPasswordResetEmail(auth, email);
                 window.cloudSync.signOut = () => signOut(auth);
 
-                // Sign in with custom token if provided by environment
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    signInWithCustomToken(auth, __initial_auth_token).catch(() => {
-                        signInAnonymously(auth).catch(() => {});
-                    });
-                }
+                // Sign in with custom token if provided, otherwise fall back to anonymous auth
+                // so changes persist across reloads even before linking an email/Google account.
+                const initAuth = async () => {
+                    try {
+                        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                            await signInWithCustomToken(auth, __initial_auth_token);
+                        } else if (!auth.currentUser) {
+                            await signInAnonymously(auth);
+                        }
+                    } catch (err) {
+                        console.error('Initial auth failed:', err);
+                        try {
+                            await signInAnonymously(auth);
+                        } catch (anonErr) {
+                            console.error('Anonymous fallback failed:', anonErr);
+                        }
+                    }
+                };
+                initAuth();
 
                 onAuthStateChanged(auth, (user) => {
                     window.cloudSync.user = user;
@@ -598,6 +615,9 @@
                     }
 
                     if (user) {
+                        if (window.pendingCloudPayload) {
+                            window.cloudSync.saveState(window.pendingCloudPayload);
+                        }
                         unsubState = onSnapshot(
                             getStateDocRef(user.uid),
                             (snap) => {
@@ -700,12 +720,16 @@
 
         function syncToCloud() {
             if (isApplyingRemote) return;
+            const payload = {
+                currentMatch,
+                matchHistory,
+                savedPlayers
+            };
             if (window.cloudSync && window.cloudSync.user) {
-                window.cloudSync.saveState({
-                    currentMatch,
-                    matchHistory,
-                    savedPlayers
-                });
+                window.cloudSync.saveState(payload);
+            } else {
+                // Queue latest state until auth finishes initializing
+                window.pendingCloudPayload = payload;
             }
         }
 
@@ -1860,7 +1884,7 @@
                 document.getElementById('authUserEmail').textContent = user.email || 'Connected Account';
                 document.getElementById('authUserId').textContent = `UID: ${user.uid}`;
             } else if (user && user.isAnonymous) {
-                dot.className = 'w-2 h-2 rounded-full bg-sky-400';
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
                 lbl.textContent = 'Sign In';
                 outView.classList.remove('hidden');
                 inView.classList.add('hidden');
