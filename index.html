@@ -394,9 +394,9 @@
 <div class="sheet-wrap" id="syncSheet" hidden data-act="backdrop"><div class="sheet">
   <div class="row"><h2>Sync across devices</h2><button class="x-btn" data-act="closeSheet" data-arg="syncSheet" aria-label="Close">✕</button></div>
   <div id="syncOut" class="panel" style="gap:10px">
-    <p class="sub">Your matches are kept in a private bin on jsonbin.io that only your key can open. Make a free account there, copy your Master Key from the API Keys page, and paste it below.</p>
-    <label class="f">Master key<input type="password" id="syncKey" autocomplete="off" placeholder="Paste your JSONBin master key"></label>
-    <label class="f">Bin ID (leave empty on your first device)<input type="text" id="syncBin" autocomplete="off" placeholder="Created for you if empty"></label>
+    <p class="sub">Your matches are stored in a private GitHub repo that only your token can open. Create a private repo (tick "Add a README"), then make a fine-grained token for that one repo with Contents set to Read and write.</p>
+    <label class="f">Repository<input type="text" id="syncRepo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="yourname/crease-data"></label>
+    <label class="f">Token<input type="password" id="syncToken" autocomplete="off" placeholder="github_pat_…"></label>
     <div class="err" id="syncErr" hidden></div>
     <button class="btn primary block" data-act="connect">Connect and sync</button>
   </div>
@@ -405,7 +405,7 @@
     <div class="err" id="syncDiag" hidden></div>
     <label class="f">Setup link for your other devices<input type="text" id="syncLink" readonly></label>
     <div class="g2"><button class="btn" data-act="copyLink">Copy link</button><button class="btn primary" data-act="syncNow">Sync now</button></div>
-    <p class="sub" style="font-size:12px">Open the link once on another device and it connects itself. The link contains your key, so treat it like a password.</p>
+    <p class="sub" style="font-size:12px">Open the link once on another device and it connects itself. The link contains your token, so treat it like a password.</p>
     <button class="btn block" data-act="testSync">Test connection</button>
     <button class="btn danger block" data-act="disconnect">Disconnect this device</button>
   </div>
@@ -1133,10 +1133,13 @@ function mergeState(r) {
   }
 }
 
-/* ---------------- Cloud sync (JSONBin) ---------------- */
-const SYNC_KEY = 'crease_sync_v1', API = 'https://api.jsonbin.io/v3';
-let sync = null, dirty = false, pushTimer = null, syncing = false, lastSync = 0;
-function loadSyncCfg() { try { const c = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null'); if (c && c.key && c.binId) sync = c; } catch (e) {} }
+/* ---------------- Cloud sync (a private GitHub repo as storage) ---------------- */
+const SYNC_KEY = 'crease_sync_v2', OLD_SYNC_KEY = 'crease_sync_v1', API = 'https://api.github.com', FILE = 'crease-data.json';
+let sync = null, dirty = false, pushTimer = null, syncing = false, lastSync = 0, lastSyncError = '', fileSha = null;
+function loadSyncCfg() {
+  try { const c = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null'); if (c && c.owner && c.repo && c.token) sync = c; } catch (e) {}
+  try { localStorage.removeItem(OLD_SYNC_KEY); } catch (e) {}
+}
 function saveSyncCfg() { try { sync ? localStorage.setItem(SYNC_KEY, JSON.stringify(sync)) : localStorage.removeItem(SYNC_KEY); } catch (e) {} }
 function setSync(state) {
   const label = { local: 'Set up sync', syncing: 'Syncing', synced: 'Synced', dirty: 'Unsynced', error: 'Sync error', offline: 'Offline' }[state];
@@ -1145,8 +1148,11 @@ function setSync(state) {
   const t = $('syncStatusText'); if (t) t.textContent = label === 'Set up sync' ? 'Not connected' : label;
 }
 const payload = () => JSON.parse(JSON.stringify({ currentMatch: S.currentMatch, matchHistory: S.matchHistory, savedPlayers: S.savedPlayers, deletedIds: S.deletedIds, updatedAt: S.updatedAt }));
-async function jb(key, path, opts = {}) {
-  const headers = { 'X-Master-Key': key, ...(opts.headers || {}) };
+const toB64 = (str) => btoa(unescape(encodeURIComponent(str)));
+const fromB64 = (b) => decodeURIComponent(escape(atob(String(b).replace(/\s/g, ''))));
+
+async function gh(token, path, opts = {}) {
+  const headers = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', ...(opts.headers || {}) };
   if (opts.body) headers['Content-Type'] = 'application/json';
   const res = await fetch(API + path, { ...opts, headers, cache: 'no-store' });
   if (!res.ok) {
@@ -1155,27 +1161,50 @@ async function jb(key, path, opts = {}) {
   }
   return res.json();
 }
-/* Turn a failed request into a message that says what actually went wrong */
 async function describeError(err) {
-  if (err.status === 401 || err.status === 403) return 'JSONBin rejected the key. Paste the Master Key from the API Keys page.';
-  if (err.status === 404) return 'That Bin ID was not found for this key.';
-  if (err.status === 429) return 'JSONBin request limit reached. Try again later.';
+  if (err.repoMissing) return `The repository ${sync ? sync.owner + '/' + sync.repo : ''} was not found. Check the name, and that the token was given access to that repo.`;
+  if (err.status === 401) return 'GitHub rejected the token. It may be expired or copied wrong. Create a new one and reconnect.';
+  if (err.status === 403) return /rate limit/i.test(err.message) ? 'GitHub rate limit reached. Try again in a few minutes.' : 'The token does not have permission. Give it Contents: Read and write on this repo.';
+  if (err.status === 404) return 'Not found. Check the repository name and that the token can access it.';
+  if (err.status === 409 || err.status === 422) return 'Another device saved at the same moment. Tap Sync now to try again.';
   if (err instanceof TypeError) {
     let reachable = true;
-    try { await fetch('https://api.jsonbin.io/v3/b', { mode: 'no-cors', cache: 'no-store' }); } catch (e) { reachable = false; }
+    try { await fetch('https://api.github.com/zen', { mode: 'no-cors', cache: 'no-store' }); } catch (e) { reachable = false; }
     const raw = err.message ? ` (${err.message})` : '';
     return reachable
-      ? `JSONBin is reachable, but this browser blocked the request${raw}. Turn off content blockers or private browsing for this site and try again.`
-      : `This device cannot reach api.jsonbin.io${raw}. Check your connection and turn off any VPN, ad blocker or Private Relay.`;
+      ? `GitHub is reachable, but this browser blocked the request${raw}. Turn off content blockers or private browsing for this site and try again.`
+      : `This device cannot reach api.github.com${raw}. Check your connection and turn off any VPN or blocker.`;
   }
   return err.message || 'Sync failed.';
 }
-let lastSyncError = '';
+
+/* Read crease-data.json from the repo (null when it does not exist yet) */
+async function fetchRemote() {
+  const base = `/repos/${sync.owner}/${sync.repo}`;
+  try {
+    const f = await gh(sync.token, `${base}/contents/${FILE}`);
+    fileSha = f.sha;
+    try { return JSON.parse(fromB64(f.content)); }
+    catch (e) { throw new Error(`${FILE} in the repo is not valid JSON. Delete that file in GitHub and sync again.`); }
+  } catch (err) {
+    if (err.status === 404) {
+      try { await gh(sync.token, base); } catch (e2) { if (e2.status === 404) e2.repoMissing = true; throw e2; }
+      fileSha = null; return null;       // repo is fine, the file just has not been created yet
+    }
+    throw err;
+  }
+}
+async function pushRemote() {
+  const body = { message: 'Crease sync', content: toB64(JSON.stringify(payload())) };
+  if (fileSha) body.sha = fileSha;
+  const res = await gh(sync.token, `/repos/${sync.owner}/${sync.repo}/contents/${FILE}`, { method: 'PUT', body: JSON.stringify(body) });
+  fileSha = res.content && res.content.sha;
+}
 function scheduleCloud() {
   dirty = true;
   if (!sync) return;
   setSync('dirty'); clearTimeout(pushTimer);
-  pushTimer = setTimeout(() => syncNow(false), 8000);     // wait for a pause so scoring doesn't spam the API
+  pushTimer = setTimeout(() => syncNow(false), 8000);     // wait for a pause so scoring does not commit every ball
 }
 /* Pull, merge, then push only if this device has something new */
 async function syncNow(manual = false) {
@@ -1183,21 +1212,28 @@ async function syncNow(manual = false) {
   if (syncing) return;
   syncing = true; clearTimeout(pushTimer); setSync('syncing');
   try {
-    const res = await jb(sync.key, `/b/${sync.binId}/latest`);
-    const remote = res.record || res;
-    const remoteIds = new Set((remote.matchHistory || []).map((m) => m.id)), remoteDel = new Set(remote.deletedIds || []);
-    const localNewer = S.updatedAt > (remote.updatedAt || 0);
-    mergeState(remote); sanitize();
-    if (!S.currentMatch) S.currentMatch = createMatch('Anant', 'Dedu', 2, 2, false);
-    saveLocal(); renderAll();
-    const needsPush = dirty || localNewer || S.matchHistory.some((m) => !remoteIds.has(m.id)) || S.deletedIds.some((id) => !remoteDel.has(id));
-    const sent = S.updatedAt;
-    if (needsPush) await jb(sync.key, `/b/${sync.binId}`, { method: 'PUT', body: JSON.stringify(payload()) });
-    dirty = S.updatedAt !== sent;           // changes made while the request was in flight stay queued
-    lastSync = Date.now();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const remote = await fetchRemote();
+      let needsPush = true;
+      if (remote) {
+        const remoteIds = new Set((remote.matchHistory || []).map((m) => m.id)), remoteDel = new Set(remote.deletedIds || []);
+        const localNewer = S.updatedAt > (remote.updatedAt || 0);
+        mergeState(remote); sanitize();
+        if (!S.currentMatch) S.currentMatch = createMatch('Anant', 'Dedu', 2, 2, false);
+        saveLocal(); renderAll();
+        needsPush = dirty || localNewer || S.matchHistory.some((m) => !remoteIds.has(m.id)) || S.deletedIds.some((id) => !remoteDel.has(id));
+      }
+      const sent = S.updatedAt;
+      if (needsPush) {
+        try { await pushRemote(); }
+        catch (err) { if ((err.status === 409 || err.status === 422) && attempt < 2) continue; throw err; }
+      }
+      dirty = S.updatedAt !== sent;           // changes made while saving stay queued
+      break;
+    }
+    lastSync = Date.now(); lastSyncError = '';
     setSync(dirty ? 'dirty' : 'synced');
     if (dirty) scheduleCloud();
-    lastSyncError = '';
     if (manual) toast('Synced');
     renderSyncSheet();
   } catch (err) {
@@ -1209,34 +1245,34 @@ async function syncNow(manual = false) {
   } finally { syncing = false; }
 }
 function setupLink() {
-  return `${location.origin}${location.pathname}#setup=${btoa(JSON.stringify({ b: sync.binId, k: sync.key }))}`;
+  return `${location.origin}${location.pathname}#setup=${btoa(JSON.stringify({ o: sync.owner, r: sync.repo, t: sync.token }))}`;
 }
 function renderSyncSheet() {
   $('syncOut').hidden = !!sync; $('syncIn').hidden = !sync;
   if (sync) {
     $('syncLink').value = setupLink();
     const d = $('syncDiag'); d.hidden = !lastSyncError; d.textContent = lastSyncError;
-    $('syncLastText').textContent = lastSync ? `Last synced ${new Date(lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '';
+    const when = lastSync ? ` · last synced ${new Date(lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '';
+    $('syncLastText').textContent = `${sync.owner}/${sync.repo}${when}`;
   }
 }
 async function connectSync() {
-  const key = $('syncKey').value.trim(); let binId = $('syncBin').value.trim();
   const err = $('syncErr'); err.hidden = true;
-  if (!key) { err.textContent = 'Paste your JSONBin master key first.'; err.hidden = false; return; }
-  try {
-    if (!binId) {
-      const res = await jb(key, '/b', { method: 'POST', body: JSON.stringify(payload()) });
-      binId = res.metadata.id;
-    }
-    sync = { binId, key }; saveSyncCfg();
-    $('syncKey').value = ''; $('syncBin').value = '';
-    renderSyncSheet(); setSync('syncing');
-    await syncNow(true);
-  } catch (e) { err.textContent = await describeError(e); err.hidden = false; }
+  const repoRaw = $('syncRepo').value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '');
+  const token = $('syncToken').value.trim();
+  const [owner, repo] = repoRaw.split('/');
+  if (!owner || !repo || !token) { err.textContent = 'Enter the repository as yourname/reponame and paste your token.'; err.hidden = false; return; }
+  sync = { owner, repo, token }; saveSyncCfg(); fileSha = null; lastSyncError = '';
+  await syncNow(true);
+  if (lastSyncError) {          // did not work: do not keep a broken connection
+    const msg = lastSyncError;
+    sync = null; saveSyncCfg(); lastSyncError = ''; setSync('local'); renderSyncSheet();
+    err.textContent = msg; err.hidden = false;
+  } else { $('syncRepo').value = ''; $('syncToken').value = ''; renderSyncSheet(); }
 }
 async function testSync() {
   const d = $('syncDiag'); d.hidden = false; d.style.color = 'var(--mute)'; d.textContent = 'Testing…';
-  try { await jb(sync.key, `/b/${sync.binId}/latest`); d.textContent = 'Connection works. JSONBin accepted your key and bin.'; }
+  try { await gh(sync.token, `/repos/${sync.owner}/${sync.repo}`); d.textContent = 'Connection works. GitHub accepted your token and can see the repo.'; }
   catch (e) { d.style.color = ''; d.textContent = await describeError(e); }
 }
 function disconnectSync() {
@@ -1254,7 +1290,7 @@ function initCloud() {
   if (m) {
     try {
       const c = JSON.parse(atob(decodeURIComponent(m[1]).trim()));
-      if (c.b && c.k) { sync = { binId: c.b, key: c.k }; saveSyncCfg(); toast('Sync connected on this device'); }
+      if (c.o && c.r && c.t) { sync = { owner: c.o, repo: c.r, token: c.t }; saveSyncCfg(); toast('Sync connected on this device'); }
     } catch (e) { console.error('Bad setup link', e); toast('That setup link looks incomplete. Copy it again in full.'); }
     history.replaceState(null, '', location.pathname + location.search);
   } else loadSyncCfg();
