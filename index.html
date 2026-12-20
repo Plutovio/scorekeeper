@@ -402,9 +402,11 @@
   </div>
   <div id="syncIn" class="panel" style="gap:10px" hidden>
     <div class="card" style="background:var(--surface2)"><div class="sub">Status</div><div style="font-weight:700" id="syncStatusText">Connected</div><div class="sub" id="syncLastText" style="font-size:12px"></div></div>
+    <div class="err" id="syncDiag" hidden></div>
     <label class="f">Setup link for your other devices<input type="text" id="syncLink" readonly></label>
     <div class="g2"><button class="btn" data-act="copyLink">Copy link</button><button class="btn primary" data-act="syncNow">Sync now</button></div>
     <p class="sub" style="font-size:12px">Open the link once on another device and it connects itself. The link contains your key, so treat it like a password.</p>
+    <button class="btn block" data-act="testSync">Test connection</button>
     <button class="btn danger block" data-act="disconnect">Disconnect this device</button>
   </div>
 </div></div>
@@ -1087,7 +1089,7 @@ const ACTIONS = {
   openSheet: (a) => { if (a === 'syncSheet') renderSyncSheet(); openSheet(a); },
   closeSheet: (a) => closeSheet(a),
   backdrop: (a, el, e) => { if (e.target === el) el.hidden = true; },
-  connect: () => connectSync(), disconnect: () => disconnectSync(), copyLink: () => copyLink(), syncNow: () => syncNow(true)
+  connect: () => connectSync(), disconnect: () => disconnectSync(), copyLink: () => copyLink(), testSync: () => testSync(), syncNow: () => syncNow(true)
 };
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-act]'); if (!t) return;
@@ -1144,20 +1146,31 @@ function setSync(state) {
 }
 const payload = () => JSON.parse(JSON.stringify({ currentMatch: S.currentMatch, matchHistory: S.matchHistory, savedPlayers: S.savedPlayers, deletedIds: S.deletedIds, updatedAt: S.updatedAt }));
 async function jb(key, path, opts = {}) {
-  const res = await fetch(API + path, { ...opts, headers: { 'Content-Type': 'application/json', 'X-Master-Key': key, ...(opts.headers || {}) } });
+  const headers = { 'X-Master-Key': key, ...(opts.headers || {}) };
+  if (opts.body) headers['Content-Type'] = 'application/json';
+  const res = await fetch(API + path, { ...opts, headers, cache: 'no-store' });
   if (!res.ok) {
     let msg = ''; try { msg = (await res.json()).message || ''; } catch (e) {}
     const err = new Error(msg || `Request failed (${res.status})`); err.status = res.status; throw err;
   }
   return res.json();
 }
-function syncErrorText(err) {
+/* Turn a failed request into a message that says what actually went wrong */
+async function describeError(err) {
   if (err.status === 401 || err.status === 403) return 'JSONBin rejected the key. Paste the Master Key from the API Keys page.';
   if (err.status === 404) return 'That Bin ID was not found for this key.';
   if (err.status === 429) return 'JSONBin request limit reached. Try again later.';
-  if (err instanceof TypeError) return 'Could not reach JSONBin. Check your connection.';
+  if (err instanceof TypeError) {
+    let reachable = true;
+    try { await fetch('https://api.jsonbin.io/v3/b', { mode: 'no-cors', cache: 'no-store' }); } catch (e) { reachable = false; }
+    const raw = err.message ? ` (${err.message})` : '';
+    return reachable
+      ? `JSONBin is reachable, but this browser blocked the request${raw}. Turn off content blockers or private browsing for this site and try again.`
+      : `This device cannot reach api.jsonbin.io${raw}. Check your connection and turn off any VPN, ad blocker or Private Relay.`;
+  }
   return err.message || 'Sync failed.';
 }
+let lastSyncError = '';
 function scheduleCloud() {
   dirty = true;
   if (!sync) return;
@@ -1179,17 +1192,20 @@ async function syncNow(manual = false) {
     saveLocal(); renderAll();
     const needsPush = dirty || localNewer || S.matchHistory.some((m) => !remoteIds.has(m.id)) || S.deletedIds.some((id) => !remoteDel.has(id));
     const sent = S.updatedAt;
-    if (needsPush) await jb(sync.key, `/b/${sync.binId}`, { method: 'PUT', body: JSON.stringify(payload()), headers: { 'X-Bin-Versioning': 'false' } });
+    if (needsPush) await jb(sync.key, `/b/${sync.binId}`, { method: 'PUT', body: JSON.stringify(payload()) });
     dirty = S.updatedAt !== sent;           // changes made while the request was in flight stay queued
     lastSync = Date.now();
     setSync(dirty ? 'dirty' : 'synced');
     if (dirty) scheduleCloud();
+    lastSyncError = '';
     if (manual) toast('Synced');
     renderSyncSheet();
   } catch (err) {
     console.error('Sync failed', err);
     setSync(navigator.onLine ? 'error' : 'offline');
-    if (manual) toast(syncErrorText(err));
+    lastSyncError = await describeError(err);
+    renderSyncSheet();
+    if (manual) toast(lastSyncError.length > 90 ? lastSyncError.slice(0, 87) + '…' : lastSyncError);
   } finally { syncing = false; }
 }
 function setupLink() {
@@ -1199,6 +1215,7 @@ function renderSyncSheet() {
   $('syncOut').hidden = !!sync; $('syncIn').hidden = !sync;
   if (sync) {
     $('syncLink').value = setupLink();
+    const d = $('syncDiag'); d.hidden = !lastSyncError; d.textContent = lastSyncError;
     $('syncLastText').textContent = lastSync ? `Last synced ${new Date(lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '';
   }
 }
@@ -1208,14 +1225,19 @@ async function connectSync() {
   if (!key) { err.textContent = 'Paste your JSONBin master key first.'; err.hidden = false; return; }
   try {
     if (!binId) {
-      const res = await jb(key, '/b', { method: 'POST', body: JSON.stringify(payload()), headers: { 'X-Bin-Private': 'true', 'X-Bin-Name': 'crease-data' } });
+      const res = await jb(key, '/b', { method: 'POST', body: JSON.stringify(payload()) });
       binId = res.metadata.id;
     }
     sync = { binId, key }; saveSyncCfg();
     $('syncKey').value = ''; $('syncBin').value = '';
     renderSyncSheet(); setSync('syncing');
     await syncNow(true);
-  } catch (e) { err.textContent = syncErrorText(e); err.hidden = false; }
+  } catch (e) { err.textContent = await describeError(e); err.hidden = false; }
+}
+async function testSync() {
+  const d = $('syncDiag'); d.hidden = false; d.style.color = 'var(--mute)'; d.textContent = 'Testing…';
+  try { await jb(sync.key, `/b/${sync.binId}/latest`); d.textContent = 'Connection works. JSONBin accepted your key and bin.'; }
+  catch (e) { d.style.color = ''; d.textContent = await describeError(e); }
 }
 function disconnectSync() {
   sync = null; saveSyncCfg(); clearTimeout(pushTimer); setSync('local');
@@ -1231,9 +1253,9 @@ function initCloud() {
   const m = /^#setup=(.+)$/.exec(location.hash);
   if (m) {
     try {
-      const c = JSON.parse(atob(m[1]));
+      const c = JSON.parse(atob(decodeURIComponent(m[1]).trim()));
       if (c.b && c.k) { sync = { binId: c.b, key: c.k }; saveSyncCfg(); toast('Sync connected on this device'); }
-    } catch (e) { console.error('Bad setup link', e); }
+    } catch (e) { console.error('Bad setup link', e); toast('That setup link looks incomplete. Copy it again in full.'); }
     history.replaceState(null, '', location.pathname + location.search);
   } else loadSyncCfg();
   if (!sync) { setSync('local'); return; }
