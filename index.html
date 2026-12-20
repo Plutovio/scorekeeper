@@ -1137,7 +1137,7 @@ function mergeState(r) {
 const SYNC_KEY = 'crease_sync_v2', OLD_SYNC_KEY = 'crease_sync_v1', API = 'https://api.github.com', FILE = 'crease-data.json';
 let sync = null, dirty = false, pushTimer = null, syncing = false, lastSync = 0, lastSyncError = '', fileSha = null;
 function loadSyncCfg() {
-  try { const c = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null'); if (c && c.owner && c.repo && c.token) sync = c; } catch (e) {}
+  try { const c = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null'); if (c && c.owner && c.repo && tokenOk(cleanToken(c.token))) { c.token = cleanToken(c.token); sync = c; } } catch (e) {}
   try { localStorage.removeItem(OLD_SYNC_KEY); } catch (e) {}
 }
 function saveSyncCfg() { try { sync ? localStorage.setItem(SYNC_KEY, JSON.stringify(sync)) : localStorage.removeItem(SYNC_KEY); } catch (e) {} }
@@ -1148,6 +1148,8 @@ function setSync(state) {
   const t = $('syncStatusText'); if (t) t.textContent = label === 'Set up sync' ? 'Not connected' : label;
 }
 const payload = () => JSON.parse(JSON.stringify({ currentMatch: S.currentMatch, matchHistory: S.matchHistory, savedPlayers: S.savedPlayers, deletedIds: S.deletedIds, updatedAt: S.updatedAt }));
+const cleanToken = (t) => String(t || '').replace(/[\s\u200B-\u200D\u2060\uFEFF]/g, '');
+const tokenOk = (t) => t.length > 10 && !/[^\x21-\x7E]/.test(t);
 const toB64 = (str) => btoa(unescape(encodeURIComponent(str)));
 const fromB64 = (b) => decodeURIComponent(escape(atob(String(b).replace(/\s/g, ''))));
 
@@ -1167,6 +1169,7 @@ async function describeError(err) {
   if (err.status === 403) return /rate limit/i.test(err.message) ? 'GitHub rate limit reached. Try again in a few minutes.' : 'The token does not have permission. Give it Contents: Read and write on this repo.';
   if (err.status === 404) return 'Not found. Check the repository name and that the token can access it.';
   if (err.status === 409 || err.status === 422) return 'Another device saved at the same moment. Tap Sync now to try again.';
+  if (/ISO-8859-1|non-ISO|Failed to read the 'headers'/i.test(err.message || '')) return 'The token contains a character that is not allowed (for example … or a curly quote). Copy the token again straight from GitHub and paste only the token.';
   if (err instanceof TypeError) {
     let reachable = true;
     try { await fetch('https://api.github.com/zen', { mode: 'no-cors', cache: 'no-store' }); } catch (e) { reachable = false; }
@@ -1259,8 +1262,9 @@ function renderSyncSheet() {
 async function connectSync() {
   const err = $('syncErr'); err.hidden = true;
   const repoRaw = $('syncRepo').value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '');
-  const token = $('syncToken').value.trim();
+  const token = cleanToken($('syncToken').value);
   const [owner, repo] = repoRaw.split('/');
+  if (token && !tokenOk(token)) { err.textContent = 'That token contains a character that is not allowed (for example … or a curly quote). Copy it again straight from GitHub and paste only the token.'; err.hidden = false; return; }
   if (!owner || !repo || !token) { err.textContent = 'Enter the repository as yourname/reponame and paste your token.'; err.hidden = false; return; }
   sync = { owner, repo, token }; saveSyncCfg(); fileSha = null; lastSyncError = '';
   await syncNow(true);
@@ -1290,7 +1294,8 @@ function initCloud() {
   if (m) {
     try {
       const c = JSON.parse(atob(decodeURIComponent(m[1]).trim()));
-      if (c.o && c.r && c.t) { sync = { owner: c.o, repo: c.r, token: c.t }; saveSyncCfg(); toast('Sync connected on this device'); }
+      const tk = cleanToken(c.t);
+      if (c.o && c.r && tokenOk(tk)) { sync = { owner: c.o, repo: c.r, token: tk }; saveSyncCfg(); toast('Sync connected on this device'); }
     } catch (e) { console.error('Bad setup link', e); toast('That setup link looks incomplete. Copy it again in full.'); }
     history.replaceState(null, '', location.pathname + location.search);
   } else loadSyncCfg();
