@@ -211,6 +211,38 @@
   .note { background: color-mix(in srgb, var(--six) 14%, transparent); color: var(--text); border-radius: 12px; padding: 10px 12px; font-size: 13px; }
   .note code { font-size: 12px; background: var(--surface2); padding: 1px 5px; border-radius: 5px; }
 
+  .sheet.big { max-width: 640px; }
+  .seg3 { grid-template-columns: repeat(3, 1fr); }
+  .stickyTabs { position: sticky; top: -1px; z-index: 3; background: var(--surface); padding: 6px 0; }
+  .sgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .sgrid div { background: var(--surface2); border-radius: 12px; padding: 8px 6px; text-align: center; }
+  .sgrid b { display: block; font-family: var(--display); font-size: 20px; font-weight: 800; }
+  .sgrid small { color: var(--mute); font-size: 11px; font-weight: 600; }
+  .mctl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .mno { color: var(--grass); font-weight: 800; margin-right: 4px; }
+  .tagsm.bb { color: var(--grass); }
+  .cm .cm-row { display: grid; grid-template-columns: 50px 1fr; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); align-items: start; }
+  .cm .cm-row:first-child { border-top: 0; }
+  .cm-row .ball { width: 28px; height: 28px; font-size: 11px; }
+  .cm-tag { font-size: 11.5px; color: var(--mute); font-weight: 700; margin-top: 3px; }
+  .cm-txt { font-size: 14px; line-height: 1.45; }
+  .cm-row.four .cm-txt, .cm-row.six .cm-txt { font-weight: 650; }
+  .cm-row.wicket .cm-txt { color: var(--wkt); font-weight: 700; }
+  .cm-info { background: var(--surface2); border-radius: 12px; padding: 9px 12px; margin: 6px 0; font-size: 13px; }
+  .cm-info b { display: block; font-size: 12px; color: var(--grass); margin-bottom: 1px; }
+  .cm-info.result b { color: var(--six); }
+  .fchips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .fchip { height: 32px; padding: 0 12px; border-radius: 99px; border: 1.5px solid var(--line); font-size: 12.5px; font-weight: 650; color: var(--mute); }
+  .fchip.on { border-color: var(--grass); color: var(--grass); background: color-mix(in srgb, var(--grass) 12%, transparent); }
+  .rp-board { text-align: center; }
+  .rp-score { font-family: var(--display); font-weight: 800; font-size: 56px; line-height: 1; letter-spacing: -.03em; margin: 4px 0; }
+  .rp-ctl { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .rp-ctl button { height: 46px; border-radius: 12px; background: var(--surface2); border: 1px solid var(--line); font-weight: 800; font-size: 17px; }
+  .rp-ctl button.on { background: var(--grass); color: var(--on-accent); border-color: transparent; }
+  .ball.big { width: 60px; height: 60px; font-size: 20px; }
+  input[type=range] { width: 100%; accent-color: var(--grass); }
+  table.dt tr.sec td { text-align: left; font-family: var(--display); font-weight: 700; color: var(--text); font-size: 14px; padding-top: 16px; border-top: 0; }
+  table.dt td.bt { color: var(--grass); }
   .toast { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 80; background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 13px; font-weight: 650; max-width: 90vw; text-align: center; }
   .empty { text-align: center; color: var(--mute); font-size: 13.5px; padding: 18px 0; }
 
@@ -311,8 +343,14 @@
         <div class="list" id="playerList"></div>
       </div>
       <div class="card">
-        <div class="row" style="margin-bottom:4px"><h3>Matches</h3><span class="sub" id="matchCount"></span></div>
-        <div class="list" id="matchList"></div>
+        <div class="row" style="margin-bottom:8px"><h3>Matches</h3><span class="sub" id="matchCount"></span></div>
+        <div class="mctl">
+          <select id="mSort" aria-label="Sort matches"></select>
+          <select id="mFmt" aria-label="Filter by format"></select>
+          <select id="mWin" aria-label="Filter by result"></select>
+          <select id="mDetail" aria-label="Filter by detail"></select>
+        </div>
+        <div class="list" id="matchList" style="margin-top:6px"></div>
       </div>
       <div class="card">
         <h3 style="margin-bottom:10px">Data</h3>
@@ -331,7 +369,7 @@
   <button data-act="tab" data-arg="live" data-tab="live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 8c3 1 5 3 6.4 6.5M18.4 16c-3-1-5-3-6.4-6.5"/></svg>Score</button>
   <button data-act="tab" data-arg="overs" data-tab="overs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Overs</button>
   <button data-act="tab" data-arg="stats" data-tab="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V11M12 20V4M19 20v-7"/></svg>Stats</button>
-  <button data-act="tab" data-arg="history" data-tab="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>History</button>
+  <button data-act="tab" data-arg="history" data-tab="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Matches</button>
 </div></nav>
 
 <!-- NEW MATCH -->
@@ -384,9 +422,10 @@
 </div></div>
 
 <!-- VIEW MATCH -->
-<div class="sheet-wrap" id="viewSheet" hidden data-act="backdrop"><div class="sheet">
-  <div class="row"><h2 id="viewTitle">Match</h2><button class="x-btn" data-act="closeSheet" data-arg="viewSheet" aria-label="Close">✕</button></div>
-  <div id="viewBody" class="panel" style="gap:8px"></div>
+<div class="sheet-wrap" id="viewSheet" hidden data-act="backdrop"><div class="sheet big">
+  <div class="row"><div><h2 id="viewTitle">Match</h2><div class="sub" id="viewSub"></div></div><button class="x-btn" data-act="closeSheet" data-arg="viewSheet" aria-label="Close">✕</button></div>
+  <div class="seg seg3 stickyTabs" id="viewTabs"><button data-act="mtab" data-arg="score">Scorecard</button><button data-act="mtab" data-arg="replay">Replay</button><button data-act="mtab" data-arg="comm">Commentary</button></div>
+  <div id="viewBody" class="panel" style="gap:10px"></div>
   <div class="foot2"><button class="btn danger" id="viewDelete">Delete match</button><button class="btn" data-act="closeSheet" data-arg="viewSheet">Close</button></div>
 </div></div>
 
@@ -453,7 +492,7 @@ function dialog({ title, message, yes = 'OK', no = 'Cancel', showNo = true, dang
   });
 }
 const openSheet = (id) => ($(id).hidden = false);
-const closeSheet = (id) => ($(id).hidden = true);
+function closeSheet(id) { $(id).hidden = true; if (id === 'viewSheet') stopReplay(); }
 
 /* ---------------- Match model ---------------- */
 function newInnings(batting, bowling, so = false) {
@@ -571,11 +610,10 @@ function saveLocal() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { console.error('Local save failed', e); }
 }
 function sanitize() {
-  S.matchHistory.forEach((m) => (m.innings || []).forEach((i) => { i.balls = []; i.so = !!i.so; }));
+  const fix = (i) => { i.so = !!i.so; if (!Array.isArray(i.balls)) i.balls = []; i.balls.forEach((b) => { if (b.bat === undefined) b.bat = (b.runs || 0) - (b.extras || 0); }); };
+  S.matchHistory.forEach((m) => (m.innings || []).forEach(fix));
   S.matchHistory.sort((a, b) => sortKey(a) - sortKey(b));
-  if (S.currentMatch) S.currentMatch.innings.forEach((i) => (i.balls || []).forEach((b) => {
-    if (b.bat === undefined) b.bat = (b.runs || 0) - (b.extras || 0);
-  }));
+  if (S.currentMatch) S.currentMatch.innings.forEach(fix);
 }
 function loadLocal() {
   try {
@@ -677,7 +715,7 @@ function finish(forceTie = false) {
   m.status = 'finished'; m.winner = r.winner; m.resultText = r.text;
   const rec = {
     id: m.id, p1: m.p1, p2: m.p2, isTest: m.isTest, maxOvers: m.maxOvers, maxWickets: m.maxWickets,
-    winner: r.winner, resultText: r.text, innings: m.innings.map((i) => ({ ...i, balls: [] }))
+    winner: r.winner, resultText: r.text, soStart: m.soStart, innings: JSON.parse(JSON.stringify(m.innings))
   };
   const at = S.matchHistory.findIndex((x) => x.id === rec.id);
   if (at !== -1) S.matchHistory[at] = rec; else S.matchHistory.push(rec);
@@ -800,7 +838,7 @@ function renderLive() {
 }
 
 /* ---------------- Rendering: overs ---------------- */
-function renderOvers() {
+function renderOversBase() {
   const m = S.currentMatch; if (!m) return;
   $('oversBody').innerHTML = m.innings.map((inn, idx) => {
     const groups = {};
@@ -920,10 +958,8 @@ function renderStats() {
     <div class="card chart"><h3 style="margin-bottom:8px">Wins over time</h3>${h2h.length ? lineChart(cum, 'a', 'b') : '<div class="empty">No matches between these two yet.</div>'}</div>
     <div class="card chart"><h3 style="margin-bottom:8px">Runs per match</h3>${bars.length ? barChart(bars) : '<div class="empty">No matches yet.</div>'}
       <div class="legend"><span class="pa"><i style="background:var(--grass)"></i>${esc(pa)}</span><span class="pb"><i style="background:var(--four)"></i>${esc(pb)}</span></div></div>
-    <div class="card"><h3>How they win</h3>${how(sa)}${how(sb)}</div>
-    <div class="card"><h3 style="margin-bottom:6px">Career</h3><table><thead><tr><th></th><th class="pa">${esc(pa)}</th><th class="pb">${esc(pb)}</th></tr></thead>
-      <tbody>${rows.map(([l, x, y]) => `<tr><td>${l}</td><td class="num">${x}</td><td class="num">${y}</td></tr>`).join('')}</tbody></table>
-      <p class="sub" style="margin-top:8px;font-size:12px">Super overs are not counted in batting and bowling figures.</p></div>`;
+    <div class="card"><h3>How they win</h3>${how(sa)}${how(sb)}</div>`;
+  body.insertAdjacentHTML('beforeend', detailedStatsHtml(pa, pb));
 }
 
 /* ---------------- History ---------------- */
@@ -935,15 +971,476 @@ function renderHistory() {
     : '<div class="empty">Add two players to start a series.</div>';
   $('playerCount').textContent = plural(board.length, 'player', 'players');
   $('playerList').innerHTML = board.length ? board.map((s) => `<div class="item"><div class="main"><div class="t">${esc(s.name)}</div><div class="s num">${s.matches} played · ${s.wins} won · ${s.runs} runs</div></div><button class="x-btn" data-act="removePlayer" data-arg="${esc(s.name)}" aria-label="Remove ${esc(s.name)}">${TRASH}</button></div>`).join('') : '<div class="empty">No players saved.</div>';
-  $('matchCount').textContent = plural(S.matchHistory.length, 'match', 'matches');
-  $('matchList').innerHTML = S.matchHistory.length ? [...S.matchHistory].reverse().map((m) => {
-    const main = (m.innings || []).filter((i) => !i.so);
-    const sum = main.length >= 2 ? `${esc(main[0].batting)} ${main[0].runs}/${main[0].wickets} · ${esc(main[1].batting)} ${main[1].runs}/${main[1].wickets}` : '';
+  renderMatchControls();
+  const nums = matchNumbers(), list = filteredMatches();
+  $('matchCount').textContent = list.length === S.matchHistory.length ? plural(S.matchHistory.length, 'match', 'matches') : `${list.length} of ${S.matchHistory.length}`;
+  $('matchList').innerHTML = list.length ? list.map((m) => {
+    const an = analysisOf(m), main = mainInnings(m);
+    const sum = main.map((i) => `${esc(i.batting)} ${i.runs}/${i.wickets}`).join(' · ');
     const tag = m.isTest ? 'Test' : m.maxOvers > 0 ? `${m.maxOvers} ov` : 'Unltd';
-    return `<div class="item"><button class="main" data-act="viewMatch" data-arg="${esc(m.id)}"><div class="t">${esc(m.resultText || `${m.p1} vs ${m.p2}`)}</div><div class="s num">${sum}</div></button><span class="tagsm">${tag}</span><button class="x-btn" data-act="deleteMatch" data-arg="${esc(m.id)}" aria-label="Delete match">${TRASH}</button></div>`;
-  }).join('') : '<div class="empty">No matches yet. Start one on the Score tab.</div>';
+    const f = an.innings.reduce((t, a, k) => t + (m.innings[k].so ? 0 : a.fours), 0), x = an.innings.reduce((t, a, k) => t + (m.innings[k].so ? 0 : a.sixes), 0), e = main.reduce((t, i) => t + (i.extras || 0), 0);
+    const extra = an.has ? `<div class="s num">4s ${f} · 6s ${x} · extras ${e}</div>` : '';
+    return `<div class="item"><button class="main" data-act="viewMatch" data-arg="${esc(m.id)}"><div class="t"><span class="mno">#${nums[m.id]}</span>${esc(m.resultText || `${m.p1} vs ${m.p2}`)}</div><div class="s num">${sum}</div>${extra}</button><span class="tagsm">${tag}</span>${an.has ? '<span class="tagsm bb" title="Ball by ball">▶</span>' : ''}<button class="x-btn" data-act="deleteMatch" data-arg="${esc(m.id)}" aria-label="Delete match">${TRASH}</button></div>`;
+  }).join('') : `<div class="empty">${S.matchHistory.length ? 'No matches fit these filters.' : 'No matches yet. Start one on the Score tab.'}</div>`;
 }
 
+/* =====================================================================
+   BALL-BY-BALL ANALYSIS, RECORDS AND COMMENTARY
+   ===================================================================== */
+const AN = new WeakMap();
+const ballTotal = (m) => (m.innings || []).reduce((s, i) => s + (i.balls || []).length, 0);
+const hasBalls = (m) => ballTotal(m) > 0;
+const r1 = (v) => (v === null || v === undefined || !isFinite(v) ? '—' : Number(v).toFixed(1));
+const r2 = (v) => (v === null || v === undefined || !isFinite(v) ? '—' : Number(v).toFixed(2));
+const pctTxt = (v) => (v === null || v === undefined || !isFinite(v) ? '—' : Math.round(v) + '%');
+
+function analyzeInnings(inn) {
+  const balls = inn.balls || [];
+  const a = { has: balls.length > 0, runs: inn.runs, wkts: inn.wickets, legal: inn.legalBalls, extras: inn.extras || 0,
+    fours: 0, sixes: 0, dots: 0, ones: 0, twos: 0, threes: 0, fives: 0, wides: 0, noballs: 0, byes: 0, wideRuns: 0, byeRuns: 0,
+    batRuns: 0, boundaryRuns: 0, freeHits: 0, maidens: 0, bestOver: 0, overs: [], pts: [] };
+  const ov = {}; let cum = 0, legal = 0;
+  balls.forEach((b) => {
+    const bat = b.bat !== undefined ? b.bat : (b.runs || 0) - (b.extras || 0);
+    const key = b.overNumber !== undefined ? b.overNumber : Math.floor(legal / 6);
+    const o = (ov[key] = ov[key] || { n: key, balls: [], runs: 0, wkts: 0, legal: 0, dots: 0, fours: 0, sixes: 0, extras: 0 });
+    o.balls.push(b); o.runs += b.runs; o.wkts += b.wicket; o.extras += b.extras;
+    if (b.legal) { o.legal++; legal++; }
+    if (b.prevFreeHit) a.freeHits++;
+    a.batRuns += bat;
+    if (b.type === 'run' || b.type === 'noball') {
+      if (bat === 4) { a.fours++; o.fours++; a.boundaryRuns += 4; }
+      else if (bat === 6) { a.sixes++; o.sixes++; a.boundaryRuns += 6; }
+    }
+    if (b.type === 'run' && !b.wicket) {
+      if (bat === 0) { a.dots++; o.dots++; } else if (bat === 1) a.ones++; else if (bat === 2) a.twos++; else if (bat === 3) a.threes++; else if (bat === 5) a.fives++;
+    }
+    if (b.type === 'bye') { a.dots++; o.dots++; a.byes++; a.byeRuns += b.extras; }
+    if (b.type === 'wide') { a.wides++; a.wideRuns += b.extras; }
+    if (b.type === 'noball') a.noballs++;
+    cum += b.runs;
+    a.pts.push({ x: legal, y: cum, w: b.wicket });
+  });
+  a.overs = Object.values(ov).sort((x, y) => x.n - y.n);
+  a.overs.forEach((o) => { if (o.legal === 6 && o.runs === 0) { o.maiden = true; a.maidens++; } if (o.legal > 0 && o.runs > a.bestOver) a.bestOver = o.runs; });
+  return a;
+}
+function analysisOf(m) {
+  const n = ballTotal(m); let a = AN.get(m);
+  if (!a || a._n !== n) { a = { _n: n, has: n > 0, innings: (m.innings || []).map(analyzeInnings) }; AN.set(m, a); }
+  return a;
+}
+const matchNumbers = () => { const map = {}; S.matchHistory.forEach((m, i) => (map[m.id] = i + 1)); return map; };
+const mainInnings = (m) => (m.innings || []).filter((i) => !i.so);
+const mainTotal = (m) => mainInnings(m).reduce((s, i) => s + i.runs, 0);
+function matchMargin(m) {
+  const t = m.resultText || '';
+  let mm = /won by (\d+) runs?/i.exec(t); if (mm) return { kind: 'runs', n: Number(mm[1]) };
+  mm = /won by (\d+) wickets?/i.exec(t); if (mm) return { kind: 'wkts', n: Number(mm[1]) };
+  if (/super over/i.test(t)) return { kind: 'so', n: 0 };
+  return { kind: 'none', n: 0 };
+}
+function winMargin(m) {         // a rough "how big was the win" number: ties 0, super overs 0.5, runs as is, wickets x4
+  if (m.winner === 'Tie' || m.winner === 'Draw') return 0;
+  const g = matchMargin(m);
+  return g.kind === 'runs' ? g.n : g.kind === 'wkts' ? g.n * 4 : 0.5;
+}
+function matchBoundaries(m) { return analysisOf(m).innings.reduce((s, a, k) => s + (m.innings[k].so ? 0 : a.fours + a.sixes), 0); }
+
+/* ---- per-player detail ---- */
+function playerDetail(name) {
+  const d = { name, matches: 0, wins: 0, losses: 0, ties: 0, innings: 0, runs: 0, balls: 0, outs: 0, highest: 0, ducks: 0, twenties: 0,
+    bbMatches: 0, bbBalls: 0, fours: 0, sixes: 0, dots: 0, ones: 0, twos: 0, threes: 0, fives: 0, batRuns: 0, boundaryRuns: 0, bestOver: 0,
+    widesRecv: 0, nbRecv: 0, byesRecv: 0,
+    wkts: 0, conceded: 0, bowled: 0, bbBowled: 0, bdots: 0, maidens: 0, wides: 0, noballs: 0, foursC: 0, sixesC: 0, bestFig: null,
+    defend: 0, chase: 0, superOver: 0, bigRuns: 0, narrowRuns: null, bigWkts: 0, marginSum: 0, marginN: 0,
+    firstTot: 0, firstN: 0, chaseTot: 0, chaseN: 0, highChase: 0, lowDefend: null, results: [] };
+  S.matchHistory.forEach((m) => {
+    if (m.p1 !== name && m.p2 !== name) return;
+    const an = analysisOf(m); d.matches++;
+    const won = m.winner === name, tie = m.winner === 'Tie' || m.winner === 'Draw';
+    d.results.push(won ? 'W' : tie ? 'T' : 'L');
+    if (won) d.wins++; else if (tie) d.ties++; else d.losses++;
+    const mm = matchMargin(m), rt = (m.resultText || '').toLowerCase();
+    if (won) {
+      if (rt.includes('super over')) d.superOver++; else if (mm.kind === 'wkts') d.chase++; else d.defend++;
+      if (mm.kind === 'runs') { d.bigRuns = Math.max(d.bigRuns, mm.n); d.narrowRuns = d.narrowRuns === null ? mm.n : Math.min(d.narrowRuns, mm.n); d.marginSum += mm.n; d.marginN++; }
+      if (mm.kind === 'wkts') d.bigWkts = Math.max(d.bigWkts, mm.n);
+    }
+    let bbHere = false, mw = 0, mr = 0, bowledHere = false;
+    (m.innings || []).forEach((inn, k) => {
+      if (inn.so) return;
+      const a = an.innings[k];
+      if (inn.batting === name) {
+        d.innings++; d.runs += inn.runs; d.balls += inn.legalBalls; d.outs += inn.wickets; if (inn.runs > d.highest) d.highest = inn.runs;
+        if (inn.runs === 0) d.ducks++; if (inn.runs >= 20) d.twenties++;
+        if (!m.isTest) {
+          if (k === 0) { d.firstTot += inn.runs; d.firstN++; if (won && mm.kind === 'runs') d.lowDefend = d.lowDefend === null ? inn.runs : Math.min(d.lowDefend, inn.runs); }
+          if (k === 1) { d.chaseTot += inn.runs; d.chaseN++; if (won && mm.kind === 'wkts') d.highChase = Math.max(d.highChase, inn.runs); }
+        }
+        if (a.has) {
+          bbHere = true; d.bbBalls += a.legal; d.fours += a.fours; d.sixes += a.sixes; d.dots += a.dots; d.ones += a.ones; d.twos += a.twos; d.threes += a.threes; d.fives += a.fives;
+          d.batRuns += a.batRuns; d.boundaryRuns += a.boundaryRuns; d.bestOver = Math.max(d.bestOver, a.bestOver);
+          d.widesRecv += a.wides; d.nbRecv += a.noballs; d.byesRecv += a.byeRuns;
+        }
+      }
+      if (inn.bowling === name) {
+        bowledHere = true; const c = a.has ? inn.runs - a.byeRuns : inn.runs;
+        d.bowled += inn.legalBalls; d.conceded += c; d.wkts += inn.wickets; mw += inn.wickets; mr += c;
+        if (a.has) { d.bbBowled += a.legal; d.bdots += a.dots; d.maidens += a.maidens; d.wides += a.wides; d.noballs += a.noballs; d.foursC += a.fours; d.sixesC += a.sixes; }
+      }
+    });
+    if (bbHere) d.bbMatches++;
+    if (bowledHere && (!d.bestFig || mw > d.bestFig.w || (mw === d.bestFig.w && mr < d.bestFig.r))) d.bestFig = { w: mw, r: mr };
+  });
+  d.avg = d.outs ? d.runs / d.outs : d.runs > 0 ? d.runs : null;
+  d.sr = d.balls ? (d.runs / d.balls) * 100 : null;
+  d.boundPct = d.batRuns ? (d.boundaryRuns / d.batRuns) * 100 : null;
+  d.ballsPerBoundary = d.fours + d.sixes ? d.bbBalls / (d.fours + d.sixes) : null;
+  d.dotPct = d.bbBalls ? (d.dots / d.bbBalls) * 100 : null;
+  d.econ = d.bowled ? (d.conceded / d.bowled) * 6 : null;
+  d.bowlAvg = d.wkts ? d.conceded / d.wkts : null;
+  d.bowlSR = d.wkts ? d.bowled / d.wkts : null;
+  d.winPct = d.matches ? (d.wins / d.matches) * 100 : null;
+  d.avgMargin = d.marginN ? d.marginSum / d.marginN : null;
+  d.avgFirst = d.firstN ? d.firstTot / d.firstN : null;
+  d.avgChase = d.chaseN ? d.chaseTot / d.chaseN : null;
+  let c = 0, l = 0, bw = 0, bl = 0;
+  d.results.forEach((r) => { if (r === 'W') { c++; l = 0; bw = Math.max(bw, c); } else if (r === 'L') { l++; c = 0; bl = Math.max(bl, l); } else { c = 0; l = 0; } });
+  d.longestWin = bw; d.longestLoss = bl; d.curStreak = c > 0 ? c : l > 0 ? -l : 0;
+  return d;
+}
+
+function matchRecords() {
+  const nums = matchNumbers(), best = {}; let closest = null;
+  const upd = (k, v, m, text) => { if (v > 0 && (!best[k] || v > best[k].v)) best[k] = { v, id: m.id, text }; };
+  S.matchHistory.forEach((m) => {
+    const an = analysisOf(m), no = nums[m.id];
+    (m.innings || []).forEach((inn, k) => {
+      if (inn.so) return; const a = an.innings[k];
+      upd('inn', inn.runs, m, `${inn.runs}/${inn.wickets} by ${inn.batting} (match #${no})`);
+      if (a.has) {
+        upd('sixes', a.sixes, m, `${a.sixes} by ${inn.batting} (match #${no})`);
+        upd('fours', a.fours, m, `${a.fours} by ${inn.batting} (match #${no})`);
+        upd('extras', a.extras, m, `${a.extras} conceded by ${inn.bowling} (match #${no})`);
+        upd('over', a.bestOver, m, `${a.bestOver} runs off one over, ${inn.batting} (match #${no})`);
+      }
+    });
+    const mm = matchMargin(m);
+    if (mm.kind === 'runs') upd('big', mm.n, m, `${m.resultText} (match #${no})`);
+    const wmg = winMargin(m);
+    if (!closest || wmg < closest.v) closest = { v: wmg, id: m.id, text: `${m.resultText} (match #${no})` };
+  });
+  const out = [['Highest innings', best.inn], ['Most sixes in an innings', best.sixes], ['Most fours in an innings', best.fours], ['Best over', best.over], ['Most extras in an innings', best.extras], ['Biggest win by runs', best.big], ['Closest finish', closest]];
+  return out.filter((x) => x[1]);
+}
+
+/* ---- commentary ---- */
+const hashStr = (s) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
+const pickOne = (arr, seed) => arr[seed % arr.length];
+function ballSentence(b, A, B, seed) {
+  const bat = b.bat !== undefined ? b.bat : (b.runs || 0) - (b.extras || 0);
+  const fh = b.prevFreeHit ? 'FREE HIT. ' : '', head = `${fh}${B} to ${A}, `;
+  if (b.type === 'wicket') return head + pickOne(['OUT! ' + B + ' strikes and ' + A + ' has to go!', 'OUT! Cleaned up, the stumps are shattered. ' + A + ' is gone.', 'OUT! ' + A + ' holes out and ' + B + ' has the breakthrough.', 'OUT! Edged and taken! ' + B + ' celebrates.'], seed);
+  if (b.type === 'wide') return head + 'wide! ' + pickOne(['Strayed down the leg side.', 'Way outside off, the umpire stretches his arms.', 'Too wide to reach.'], seed) + (b.runs > 1 ? ` They run ${b.runs - 1} more.` : '');
+  if (b.type === 'noball') return head + `no ball! ${B} oversteps.` + (bat > 0 ? ` ${A} hits it for ${bat}.` : '') + ' Free hit coming up.';
+  if (b.type === 'bye') return head + (b.runs === 1 ? 'a bye, the keeper fumbles it.' : `${b.runs} byes, it races past everyone.`);
+  if (bat === 0) return head + pickOne(['no run, solid defence.', 'no run. Beaten by the pace, a swing and a miss!', 'no run. Tight line, nothing to hit.', 'pushed straight back, dot ball.', 'no run. The pressure builds.'], seed);
+  if (bat === 1) return head + pickOne(['a quick single into the gap.', 'works it away for one.', 'one run, nudged to the leg side.'], seed);
+  if (bat === 2) return head + pickOne(['two runs, good running between the wickets.', 'placed in the gap, they come back for the second.'], seed);
+  if (bat === 3) return head + pickOne(['three runs! Superb placement and they all run.', 'they scamper three after a long chase in the deep.'], seed);
+  if (bat === 4) return head + pickOne(['FOUR! Threaded through the gap, no stopping that.', 'FOUR! Cracked away to the rope.', 'FOUR! A lovely shot, the ball races to the boundary.'], seed);
+  if (bat === 5) return head + 'FIVE runs! An overthrow, the scorers are busy.';
+  if (bat === 6) return head + pickOne(['SIX! Sent sailing over the rope.', 'SIX! That is gone, miles over the boundary.', 'SIX! Massive hit, ' + B + ' can only watch.'], seed);
+  return head + `${bat} runs.`;
+}
+function ballTag(b) {
+  const bat = b.bat !== undefined ? b.bat : (b.runs || 0) - (b.extras || 0);
+  if (b.type === 'wicket') return 'wicket';
+  if (b.type === 'wide' || b.type === 'noball' || b.type === 'bye') return 'extra';
+  if (bat === 6) return 'six';
+  if (bat === 4) return 'four';
+  return bat === 0 ? 'dot' : 'run';
+}
+function buildCommentary(m) {
+  const out = [], base = hashStr(String(m.id || 'm')); let mainN = 0;
+  m.innings.forEach((inn, k) => {
+    const A = inn.batting, B = inn.bowling, lim = inn.so ? 1 : m.maxOvers, title = inn.so ? 'Super over' : `${ord(++mainN)} innings`;
+    let target = null;
+    if (!m.isTest && inn.so) { const soPos = m.innings.slice(0, k).filter((x) => x.so).length; if (soPos % 2 === 1) target = m.innings[k - 1].runs + 1; }
+    else if (!m.isTest && k === 1) target = m.innings[0].runs + 1;
+    else if (m.isTest && k === 3) target = totalBefore(m, B, 3) - totalBefore(m, A, 3) + 1;
+    let intro = `${A} to bat, ${B} to bowl.` + (lim > 0 ? ` ${lim} ${lim === 1 ? 'over' : 'overs'} in the innings.` : '');
+    if (target !== null && target > 0) intro += ` Target: ${target}.`;
+    out.push({ type: 'info', kind: 'start', inn: k, title, text: intro });
+    const balls = inn.balls || [];
+    if (!balls.length) { out.push({ type: 'info', kind: 'note', inn: k, title: 'No ball-by-ball record', text: `${A} finished on ${inn.runs}/${inn.wickets} from ${fmtOv(inn.legalBalls)} overs.` }); return; }
+    let cum = 0, wk = 0, legal = 0;
+    balls.forEach((b, i) => {
+      const lb = legal, prev = cum;
+      cum += b.runs; wk += b.wicket; if (b.legal) legal++;
+      const seed = base + k * 131 + i * 17;
+      out.push({ type: 'ball', inn: k, i, b, tag: ballTag(b), label: `${Math.floor(lb / 6)}.${(lb % 6) + 1}`, text: ballSentence(b, A, B, seed), score: { r: cum, w: wk, l: legal } });
+      [10, 20, 30, 40, 50, 75, 100].forEach((t) => { if (prev < t && cum >= t) out.push({ type: 'info', kind: 'milestone', inn: k, title: `${t} up`, text: `${A} bring up ${t} in the innings.` }); });
+      if (b.legal && legal % 6 === 0) {
+        const ovN = b.overNumber, ob = balls.filter((x) => x.overNumber === ovN), orun = ob.reduce((s, x) => s + x.runs, 0), owk = ob.reduce((s, x) => s + x.wicket, 0);
+        let t = `End of over ${ovN + 1}: ${orun} ${orun === 1 ? 'run' : 'runs'}${owk ? `, ${plural(owk, 'wicket', 'wickets')}` : ''}. ${A} ${cum}/${wk}.`;
+        if (orun === 0 && ob.filter((x) => x.legal).length === 6) t += ` A maiden from ${B}!`;
+        if (target !== null && target - cum > 0 && lim > 0 && lim * 6 - legal > 0) t += ` Need ${target - cum} from ${lim * 6 - legal} balls.`;
+        out.push({ type: 'info', kind: 'over', inn: k, title: `Over ${ovN + 1}`, text: t });
+      }
+    });
+    out.push({ type: 'info', kind: 'end', inn: k, title: 'Innings over', text: `${A} finish on ${inn.runs}/${inn.wickets} from ${fmtOv(inn.legalBalls)} overs.` });
+  });
+  out.push({ type: 'info', kind: 'result', inn: m.innings.length - 1, title: 'Result', text: m.resultText || 'Match complete' });
+  return out;
+}
+function totalBefore(m, name, upto) { return m.innings.slice(0, upto).filter((i) => !i.so && i.batting === name).reduce((s, i) => s + i.runs, 0); }
+function commentaryRows(entries, filter, rev) {
+  const keep = (e) => {
+    if (filter === 'all') return true;
+    if (filter === 'bound') return e.type === 'ball' && (e.tag === 'four' || e.tag === 'six' || (e.b.type === 'noball' && (e.b.bat === 4 || e.b.bat === 6)));
+    if (filter === 'wkt') return e.type === 'ball' && e.tag === 'wicket';
+    if (filter === 'extra') return e.type === 'ball' && e.tag === 'extra';
+    if (filter === 'over') return e.type === 'info';
+    return true;
+  };
+  let list = entries.filter(keep);
+  if (rev) list = [...list].reverse();
+  if (!list.length) return '<div class="empty">Nothing to show for this filter.</div>';
+  return list.map((e) => {
+    if (e.type === 'info') return `<div class="cm-info ${e.kind}"><b>${esc(e.title)}</b>${esc(e.text)}</div>`;
+    return `<div class="cm-row ${e.tag}"><div><span class="ball ${ballClass(e.b)}">${esc(e.b.label)}</span><div class="cm-tag num">${e.label}</div></div><div class="cm-txt">${esc(e.text)}</div></div>`;
+  }).join('');
+}
+
+/* ---- charts ---- */
+function wormChart(m, an) {
+  const W = 340, H = 190, g = { t: 12, r: 12, b: 24, l: 34 };
+  const sers = m.innings.map((inn, k) => ({ name: inn.batting + (m.isTest || inn.so ? ` (${inn.so ? 'super over' : ord(k + 1)})` : ''), color: inn.batting === m.p1 ? 'var(--grass)' : 'var(--four)', dash: (m.isTest && k >= 2) || inn.so, pts: [{ x: 0, y: 0, w: 0 }, ...an.innings[k].pts] })).filter((s) => s.pts.length > 1);
+  if (!sers.length) return '';
+  const maxX = Math.max(6, ...sers.map((s) => s.pts[s.pts.length - 1].x)), maxY = Math.max(5, ...sers.map((s) => s.pts[s.pts.length - 1].y));
+  const x = (v) => g.l + (v / maxX) * (W - g.l - g.r), y = (v) => H - g.b - (v / maxY) * (H - g.t - g.b);
+  const grid = [0, 1, 2, 3].map((t) => { const v = (maxY / 3) * t; return `<line x1="${g.l}" x2="${W - g.r}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--line)"/><text x="${g.l - 5}" y="${(y(v) + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="var(--mute)">${Math.round(v)}</text>`; }).join('');
+  const overs = Math.ceil(maxX / 6), step = Math.max(1, Math.ceil(overs / 8));
+  let xl = ''; for (let o = 0; o <= overs; o += step) xl += `<text x="${x(o * 6).toFixed(1)}" y="${H - 7}" text-anchor="middle" font-size="9.5" fill="var(--mute)">${o}</text>`;
+  const paths = sers.map((s) => `<path d="${s.pts.map((p, i) => (i ? 'L' : 'M') + x(p.x).toFixed(1) + ',' + y(p.y).toFixed(1)).join('')}" fill="none" stroke="${s.color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" ${s.dash ? 'stroke-dasharray="5 4"' : ''}/>` + s.pts.filter((p) => p.w).map((p) => `<circle cx="${x(p.x).toFixed(1)}" cy="${y(p.y).toFixed(1)}" r="4" fill="var(--wkt)" stroke="var(--surface)" stroke-width="1.5"/>`).join('')).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Runs by over">${grid}${xl}${paths}</svg><div class="legend">${sers.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')}<span><i style="background:var(--wkt)"></i>Wicket</span></div><p class="sub" style="font-size:12px;margin-top:6px">Runs against overs bowled.</p>`;
+}
+function oversRowsHtml(a) {
+  let cum = 0;
+  return a.overs.map((o) => { cum += o.runs; return `<div class="ov-row"><span class="ol">Over ${o.n + 1}${o.maiden ? ' <span class="tagsm">M</span>' : ''}</span><div class="balls">${o.balls.map((b) => `<span class="ball ${ballClass(b)}">${esc(b.label)}</span>`).join('')}</div><span class="ov-tot num">${o.runs}/${o.wkts}<small class="sub" style="display:block;font-size:11px;font-weight:500">${cum} total</small></span></div>`; }).join('');
+}
+
+/* ---- match detail sheet: scorecard, replay, commentary ---- */
+let vs = null;
+function stopReplay() {
+  if (vs && vs.rp) { if (vs.rp.timer) clearInterval(vs.rp.timer); vs.rp.timer = null; vs.rp.playing = false; }
+  updateReplayChrome();
+}
+function viewMatch(id) {
+  const m = S.matchHistory.find((x) => x.id === id); if (!m) return;
+  stopReplay();
+  vs = { id, tab: 'score', filter: 'all', rev: false, model: null, rp: { i: 0, playing: false, timer: null, fast: false } };
+  $('viewDelete').onclick = () => { closeSheet('viewSheet'); deleteMatch(id); };
+  renderMatchDetail(); openSheet('viewSheet'); $('viewBody').scrollTop = 0;
+}
+function matchScoreHtml(m, an) {
+  let n = 0;
+  const cards = m.innings.map((inn, k) => {
+    const a = an.innings[k], label = inn.so ? 'Super over' : `${ord(++n)} innings`, rr = inn.legalBalls ? ((inn.runs / inn.legalBalls) * 6).toFixed(2) : '0.00';
+    const grid = a.has ? `<div class="sgrid"><div><b>${a.fours}</b><small>Fours</small></div><div><b>${a.sixes}</b><small>Sixes</small></div><div><b>${a.boundaryRuns}</b><small>Boundary runs</small></div><div><b>${a.dots}</b><small>Dot balls</small></div><div><b>${inn.extras}</b><small>Extras</small></div><div><b>${a.bestOver}</b><small>Best over</small></div></div>
+      <div class="sub" style="margin-top:8px;font-size:12.5px">Extras: ${plural(a.wides, 'wide', 'wides')} · ${plural(a.noballs, 'no ball', 'no balls')} · ${plural(a.byeRuns, 'bye run', 'bye runs')}${a.maidens ? ` · ${plural(a.maidens, 'maiden', 'maidens')}` : ''}${a.freeHits ? ` · ${plural(a.freeHits, 'free hit', 'free hits')}` : ''}</div>` : '';
+    return `<div class="card"><div class="row"><div><div class="sub" style="font-weight:600;font-size:12px">${label}</div><b style="font-size:16px">${esc(inn.batting)}</b></div><div style="text-align:right" class="num"><div style="font-family:var(--display);font-weight:800;font-size:28px">${inn.runs}/${inn.wickets}</div><div class="sub" style="font-size:12px">${fmtOv(inn.legalBalls)} ov · RR ${rr}</div></div></div>${grid}</div>`;
+  }).join('');
+  const banner = `<div class="card" style="text-align:center;background:var(--surface2)"><div style="font-weight:800">${esc(m.resultText)}</div></div>`;
+  if (!an.has) return banner + cards + `<div class="card sub" style="font-size:13px">Ball-by-ball detail was not recorded for this match (it came from the notebook or was added by hand), so only the scorecard is available. Matches you score live keep every ball, with replay and commentary.</div>`;
+  let n2 = 0;
+  const overs = m.innings.map((inn, k) => `<div class="card"><div class="row"><b>${inn.so ? 'Super over' : ord(++n2) + ' innings'} · ${esc(inn.batting)}</b><span class="sub num">${inn.runs}/${inn.wickets}</span></div>${oversRowsHtml(an.innings[k])}</div>`).join('');
+  return banner + cards + `<div class="card chart"><h3 style="margin-bottom:8px">Run progress</h3>${wormChart(m, an)}</div><h3 style="font-family:var(--display);margin:4px 2px 0">Over by over</h3>` + overs;
+}
+function noBallsHtml() { return `<div class="card empty" style="padding:26px 16px">This match has no ball-by-ball record, so there is nothing to replay. Matches you score live are saved ball by ball.</div>`; }
+function renderMatchDetail() {
+  if (!vs) return;
+  const m = S.matchHistory.find((x) => x.id === vs.id); if (!m) return;
+  const nums = matchNumbers(), an = analysisOf(m);
+  $('viewTitle').textContent = `#${nums[m.id]} · ${m.p1} vs ${m.p2}`;
+  $('viewSub').textContent = `${m.isTest ? 'Test match' : m.maxOvers > 0 ? m.maxOvers + ' overs' : 'Unlimited overs'} · ${m.maxWickets} wickets${an.has ? ' · ball by ball' : ''}`;
+  document.querySelectorAll('#viewTabs button').forEach((b) => b.classList.toggle('on', b.dataset.arg === vs.tab));
+  const body = $('viewBody');
+  if (vs.tab === 'score') { body.innerHTML = matchScoreHtml(m, an); return; }
+  if (!an.has) { body.innerHTML = noBallsHtml(); return; }
+  if (!vs.model) { const entries = buildCommentary(m); vs.model = { entries, steps: entries.map((e, i) => (e.type === 'ball' ? i : -1)).filter((i) => i >= 0) }; }
+  if (vs.tab === 'replay') {
+    body.innerHTML = `<div id="replayView" class="panel"></div>
+      <input type="range" id="replaySlider" min="0" max="${vs.model.steps.length}" value="${vs.rp.i}" aria-label="Replay position">
+      <div class="rp-ctl"><button data-act="rp" data-arg="start" aria-label="Back to start">⏮</button><button data-act="rp" data-arg="prev" aria-label="Previous ball">‹</button><button data-act="rp" data-arg="play" id="rpPlay" aria-label="Play or pause">▶</button><button data-act="rp" data-arg="next" aria-label="Next ball">›</button><button data-act="rp" data-arg="end" aria-label="Jump to end">⏭</button></div>
+      <div class="row"><span class="sub num" id="replayPos"></span><button class="fchip" data-act="rpSpeed" id="rpSpeed">1× speed</button></div>`;
+    renderReplayView(); return;
+  }
+  body.innerHTML = `<div class="fchips" id="cmChips">${[['all', 'All'], ['bound', 'Boundaries'], ['wkt', 'Wickets'], ['extra', 'Extras'], ['over', 'Overs and summary']].map(([k, l]) => `<button class="fchip ${vs.filter === k ? 'on' : ''}" data-act="cfilter" data-arg="${k}">${l}</button>`).join('')}<button class="fchip ${vs.rev ? 'on' : ''}" data-act="cfilter" data-arg="rev">Newest first</button></div><div class="card cm" id="cmList">${commentaryRows(vs.model.entries, vs.filter, vs.rev)}</div>`;
+}
+function renderReplayView() {
+  if (!vs || vs.tab !== 'replay' || !$('replayView')) return;
+  const { entries, steps } = vs.model, r = vs.rp.i, m = S.matchHistory.find((x) => x.id === vs.id);
+  const endIdx = r === 0 ? (steps.length ? steps[0] - 1 : entries.length - 1) : r < steps.length ? steps[r] - 1 : entries.length - 1;
+  const shown = entries.slice(0, endIdx + 1), lastE = shown[shown.length - 1] || entries[0], innIdx = lastE ? lastE.inn : 0, inn = m.innings[innIdx];
+  let lastBall = null; for (let i = shown.length - 1; i >= 0; i--) if (shown[i].type === 'ball' && shown[i].inn === innIdx) { lastBall = shown[i]; break; }
+  const sc = lastBall ? lastBall.score : { r: 0, w: 0, l: 0 };
+  const lim = inn.so ? 1 : m.maxOvers;
+  let chase = '';
+  const tgtEntry = entries.find((e) => e.kind === 'start' && e.inn === innIdx), tm = tgtEntry && /Target: (\d+)/.exec(tgtEntry.text);
+  if (tm) { const t = Number(tm[1]), need = Math.max(0, t - sc.r), left = lim > 0 ? Math.max(0, lim * 6 - sc.l) : null; chase = `<div class="sub num" style="margin-top:6px">Target ${t} · need ${need}${left !== null ? ` off ${left} balls` : ''}</div>`; }
+  const chips = lastBall ? shown.filter((e) => e.type === 'ball' && e.inn === innIdx && e.b.overNumber === lastBall.b.overNumber).map((e) => `<span class="ball ${ballClass(e.b)}">${esc(e.b.label)}</span>`).join('') : '';
+  const feed = shown.slice(-6).reverse().map((e, i) => (e.type === 'info' ? `<div class="cm-info ${e.kind}" style="${i ? 'opacity:.6' : ''}"><b>${esc(e.title)}</b>${esc(e.text)}</div>` : `<div class="cm-row ${e.tag}" style="${i ? 'opacity:.6' : ''}"><div><span class="ball ${ballClass(e.b)}">${esc(e.b.label)}</span><div class="cm-tag num">${e.label}</div></div><div class="cm-txt">${esc(e.text)}</div></div>`)).join('');
+  const rr = sc.l ? ((sc.r / sc.l) * 6).toFixed(2) : '0.00';
+  $('replayView').innerHTML = `<div class="card rp-board"><div class="sub" style="font-weight:600;font-size:12px">${inn.so ? 'Super over' : ord(innIdx + 1) + ' innings'} · ${esc(inn.batting)} batting</div>
+    <div class="rp-score num">${sc.r}/${sc.w}</div><div class="sub num">${fmtOv(sc.l)}${lim > 0 ? ' / ' + lim : ''} overs · RR ${rr}</div>${chase}
+    ${lastBall ? `<div style="display:flex;justify-content:center;gap:12px;align-items:center;margin-top:12px"><span class="ball big ${ballClass(lastBall.b)}">${esc(lastBall.b.label)}</span><div class="balls" style="justify-content:flex-start;max-width:240px">${chips}</div></div>` : '<div class="sub" style="margin-top:12px">Press play, or step through ball by ball.</div>'}</div>
+    <div class="card cm">${feed}</div>`;
+  updateReplayChrome();
+}
+function updateReplayChrome() {
+  if (!vs || !vs.model) return;
+  const sl = $('replaySlider'), pl = $('rpPlay'), pos = $('replayPos'), sp = $('rpSpeed');
+  if (sl) sl.value = vs.rp.i;
+  if (pl) { pl.textContent = vs.rp.playing ? '❚❚' : '▶'; pl.classList.toggle('on', vs.rp.playing); }
+  if (pos) pos.textContent = vs.rp.i === 0 ? `Start · ${vs.model.steps.length} balls` : `Ball ${vs.rp.i} of ${vs.model.steps.length}`;
+  if (sp) sp.textContent = vs.rp.fast ? '2× speed' : '1× speed';
+}
+function startReplay() {
+  const rp = vs.rp, n = vs.model.steps.length;
+  if (rp.i >= n) rp.i = 0;
+  rp.playing = true; if (rp.timer) clearInterval(rp.timer);
+  rp.timer = setInterval(() => {
+    if (!vs || vs.rp !== rp) { clearInterval(rp.timer); return; }
+    if (rp.i >= n) { stopReplay(); return; }
+    rp.i++; renderReplayView(); if (rp.i >= n) stopReplay();
+  }, rp.fast ? 500 : 1100);
+  renderReplayView();
+}
+function rpGo(kind) {
+  if (!vs || !vs.model) return;
+  const rp = vs.rp, n = vs.model.steps.length;
+  if (kind === 'play') { rp.playing ? stopReplay() : startReplay(); return; }
+  stopReplay();
+  if (kind === 'start') rp.i = 0; else if (kind === 'end') rp.i = n; else if (kind === 'prev') rp.i = Math.max(0, rp.i - 1); else if (kind === 'next') rp.i = Math.min(n, rp.i + 1);
+  renderReplayView();
+}
+function liveCommentaryCard() {
+  const m = S.currentMatch; if (!m || !hasBalls(m)) return '';
+  const entries = buildCommentary(m).filter((e) => e.type === 'ball' || e.kind === 'over' || e.kind === 'milestone').slice(-40);
+  return `<div class="card"><h3 style="margin-bottom:6px">Commentary</h3><div class="cm">${commentaryRows(entries, 'all', true)}</div></div>`;
+}
+
+/* ---- detailed stats cards (Stats tab) ---- */
+function detailedStatsHtml(pa, pb) {
+  const A = playerDetail(pa), B = playerDetail(pb), nums = matchNumbers();
+  const rows = [];
+  const sec = (t) => rows.push({ sec: t });
+  const num = (v) => (v === null || v === undefined ? '—' : v);
+  const row = (label, a, b, better, fmt = num) => rows.push({ label, a, b, better, fmt });
+  sec('Batting');
+  row('Innings', A.innings, B.innings); row('Runs', A.runs, B.runs, 'hi'); row('Highest innings', A.highest, B.highest, 'hi');
+  row('Average', A.avg, B.avg, 'hi', r2); row('Strike rate', A.sr, B.sr, 'hi', r1); row('Balls faced', A.balls, B.balls);
+  row('Innings of 20+', A.twenties, B.twenties, 'hi'); row('Ducks', A.ducks, B.ducks, 'lo');
+  sec('Boundaries and shots');
+  row('Fours', A.fours, B.fours, 'hi'); row('Sixes', A.sixes, B.sixes, 'hi'); row('Boundary runs', A.boundaryRuns, B.boundaryRuns, 'hi');
+  row('Share of runs in boundaries', A.boundPct, B.boundPct, 'hi', pctTxt); row('Balls per boundary', A.ballsPerBoundary, B.ballsPerBoundary, 'lo', r1);
+  row('Dot ball %', A.dotPct, B.dotPct, 'lo', pctTxt); row('Singles', A.ones, B.ones); row('Twos and threes', A.twos + A.threes, B.twos + B.threes); row('Best over', A.bestOver, B.bestOver, 'hi');
+  sec('Extras received');
+  row('Wides', A.widesRecv, B.widesRecv); row('No balls', A.nbRecv, B.nbRecv); row('Bye runs', A.byesRecv, B.byesRecv);
+  sec('Bowling');
+  row('Wickets', A.wkts, B.wkts, 'hi'); row('Overs bowled', A.bowled, B.bowled, null, fmtOv); row('Runs conceded', A.conceded, B.conceded);
+  row('Economy', A.econ, B.econ, 'lo', r2); row('Average', A.bowlAvg, B.bowlAvg, 'lo', r1); row('Strike rate (balls per wicket)', A.bowlSR, B.bowlSR, 'lo', r1);
+  row('Best match figures', A.bestFig ? A.bestFig.w * 1000 - A.bestFig.r : null, B.bestFig ? B.bestFig.w * 1000 - B.bestFig.r : null, 'hi', null);
+  rows[rows.length - 1].raw = [A.bestFig ? `${A.bestFig.w} for ${A.bestFig.r}` : '—', B.bestFig ? `${B.bestFig.w} for ${B.bestFig.r}` : '—'];
+  row('Maiden overs', A.maidens, B.maidens, 'hi'); row('Dot balls bowled', A.bdots, B.bdots, 'hi'); row('Wides bowled', A.wides, B.wides, 'lo'); row('No balls bowled', A.noballs, B.noballs, 'lo');
+  row('Fours conceded', A.foursC, B.foursC, 'lo'); row('Sixes conceded', A.sixesC, B.sixesC, 'lo');
+  sec('Results');
+  row('Matches', A.matches, B.matches); row('Wins', A.wins, B.wins, 'hi'); row('Win rate', A.winPct, B.winPct, 'hi', pctTxt);
+  row('Won defending', A.defend, B.defend, 'hi'); row('Won chasing', A.chase, B.chase, 'hi'); row('Super over wins', A.superOver, B.superOver, 'hi');
+  row('Biggest win by runs', A.bigRuns || null, B.bigRuns || null, 'hi'); row('Narrowest win by runs', A.narrowRuns, B.narrowRuns, null);
+  row('Average winning margin (runs)', A.avgMargin, B.avgMargin, null, r1);
+  row('Longest winning streak', A.longestWin, B.longestWin, 'hi'); row('Longest losing streak', A.longestLoss, B.longestLoss, 'lo');
+  row('Current streak', A.curStreak, B.curStreak, 'hi', (v) => (v > 0 ? `${v} W` : v < 0 ? `${-v} L` : '—'));
+  row('Average total batting first', A.avgFirst, B.avgFirst, 'hi', r1); row('Average total chasing', A.avgChase, B.avgChase, 'hi', r1);
+  row('Highest chase won', A.highChase || null, B.highChase || null, 'hi'); row('Lowest total defended', A.lowDefend, B.lowDefend, null);
+  const better = (a, b, dir) => { if (!dir || a === null || b === null || a === undefined || b === undefined || a === b) return [false, false]; return dir === 'hi' ? [a > b, b > a] : [a < b, b < a]; };
+  const tbl = rows.map((r) => {
+    if (r.sec) return `<tr class="sec"><td colspan="3">${r.sec}</td></tr>`;
+    const [ba, bb] = better(r.a, r.b, r.better);
+    const sa = r.raw ? r.raw[0] : r.fmt(r.a), sb = r.raw ? r.raw[1] : r.fmt(r.b);
+    return `<tr><td>${r.label}</td><td class="num ${ba ? 'bt' : ''}">${sa}</td><td class="num ${bb ? 'bt' : ''}">${sb}</td></tr>`;
+  }).join('');
+  const detail = `<div class="card"><h3 style="margin-bottom:2px">Detailed stats</h3><p class="sub" style="font-size:12.5px;margin-bottom:6px">The better figure in each row is highlighted.</p>
+    <table class="dt"><thead><tr><th></th><th class="pa">${esc(pa)}</th><th class="pb">${esc(pb)}</th></tr></thead><tbody>${tbl}</tbody></table>
+    <p class="sub" style="margin-top:10px;font-size:12px">Boundaries, dots, extras and maidens come from matches scored ball by ball: ${esc(pa)} ${A.bbMatches} of ${A.matches}, ${esc(pb)} ${B.bbMatches} of ${B.matches}. Notebook matches have totals only. Super overs are not counted in batting and bowling figures.</p></div>`;
+  const mix = (d) => {
+    const total = d.dots + d.ones + d.twos + d.threes + d.fives + d.fours + d.sixes;
+    if (!total) return `<div class="sub" style="font-size:13px;margin-top:6px">No ball-by-ball innings yet.</div>`;
+    const segs = [['Dots', d.dots, 'var(--line)'], ['1s', d.ones, 'color-mix(in srgb, var(--grass) 30%, var(--surface2))'], ['2s', d.twos, 'color-mix(in srgb, var(--grass) 55%, var(--surface2))'], ['3s', d.threes + d.fives, 'color-mix(in srgb, var(--grass) 80%, var(--surface2))'], ['4s', d.fours, 'var(--four)'], ['6s', d.sixes, 'var(--six)']];
+    return `<div class="split" style="margin-top:8px">${segs.map(([, v, c]) => `<i style="width:${(v / total) * 100}%;background:${c}"></i>`).join('')}</div><div class="legend">${segs.map(([l, v, c]) => `<span><i style="background:${c}"></i>${l} ${v} <span class="sub">(${Math.round((v / total) * 100)}%)</span></span>`).join('')}</div>`;
+  };
+  const shots = `<div class="card"><h3>Shot mix</h3><p class="sub" style="font-size:12.5px">How every scoring ball was spent, from ball-by-ball matches.</p><div style="margin-top:10px"><b class="pa">${esc(pa)}</b>${mix(A)}</div><div style="margin-top:14px"><b class="pb">${esc(pb)}</b>${mix(B)}</div></div>`;
+  const h2h = S.matchHistory.filter((m) => ((m.p1 === pa && m.p2 === pb) || (m.p1 === pb && m.p2 === pa)) && hasBalls(m)).slice(-12);
+  const bcount = (m, who) => { const an = analysisOf(m); return m.innings.reduce((s, inn, k) => s + (!inn.so && inn.batting === who ? an.innings[k].fours + an.innings[k].sixes : 0), 0); };
+  const bars = h2h.map((m) => ({ label: `#${nums[m.id]}`, a: bcount(m, pa), b: bcount(m, pb) }));
+  const bchart = `<div class="card chart"><h3 style="margin-bottom:8px">Boundaries per match</h3>${bars.length ? barChart(bars) + `<div class="legend"><span class="pa"><i style="background:var(--grass)"></i>${esc(pa)}</span><span class="pb"><i style="background:var(--four)"></i>${esc(pb)}</span></div><p class="sub" style="font-size:12px;margin-top:6px">Fours plus sixes, last ${bars.length} ball-by-ball matches.</p>` : '<div class="empty">Score a match live to see boundaries here.</div>'}</div>`;
+  const recs = matchRecords();
+  const records = `<div class="card"><h3 style="margin-bottom:4px">Match records</h3><div class="list">${recs.length ? recs.map(([l, r]) => `<button class="item" style="width:100%;text-align:left" data-act="viewMatch" data-arg="${esc(r.id)}"><div class="main"><div class="s">${l}</div><div class="t" style="white-space:normal">${esc(r.text)}</div></div><span class="sub">›</span></button>`).join('') : '<div class="empty">No matches yet.</div>'}</div></div>`;
+  return detail + shots + bchart + records;
+}
+
+/* ---- Matches tab: sorting and filtering ---- */
+const mv = { sort: 'newest', fmt: 'all', win: 'all', detail: 'all' };
+const SORT_OPTIONS = [['newest', 'Newest first'], ['oldest', 'Oldest first'], ['total', 'Highest combined score'], ['totalLow', 'Lowest combined score'], ['highInn', 'Highest single innings'], ['big', 'Biggest win'], ['close', 'Closest finish'], ['sixes', 'Most sixes'], ['bound', 'Most boundaries'], ['extras', 'Most extras']];
+function matchSortValue(m, key) {
+  const an = analysisOf(m);
+  switch (key) {
+    case 'total': case 'totalLow': return mainTotal(m);
+    case 'highInn': return Math.max(0, ...mainInnings(m).map((i) => i.runs));
+    case 'big': case 'close': return winMargin(m);
+    case 'sixes': return an.has ? an.innings.reduce((s, a, k) => s + (m.innings[k].so ? 0 : a.sixes), 0) : -1;
+    case 'bound': return an.has ? matchBoundaries(m) : -1;
+    case 'extras': return an.has ? mainInnings(m).reduce((s, i) => s + (i.extras || 0), 0) : -1;
+    default: return 0;
+  }
+}
+function filteredMatches() {
+  let list = S.matchHistory.filter((m) => {
+    if (mv.fmt === 'test' && !m.isTest) return false;
+    if (mv.fmt === 'so' && !/super over/i.test(m.resultText || '')) return false;
+    if (mv.fmt.startsWith('ov:') && (m.isTest || String(m.maxOvers) !== mv.fmt.slice(3))) return false;
+    if (mv.win === 'tie' && m.winner !== 'Tie' && m.winner !== 'Draw') return false;
+    if (mv.win.startsWith('p:') && m.winner !== mv.win.slice(2)) return false;
+    if (mv.detail === 'bb' && !hasBalls(m)) return false;
+    return true;
+  });
+  const dir = { newest: -1, oldest: 1, total: -1, totalLow: 1, highInn: -1, big: -1, close: 1, sixes: -1, bound: -1, extras: -1 }[mv.sort] || -1;
+  list = list.map((m, i) => ({ m, i, v: mv.sort === 'newest' || mv.sort === 'oldest' ? sortKey(m) : matchSortValue(m, mv.sort) }));
+  list.sort((a, b) => {
+    const noA = a.v === -1 && ['sixes', 'bound', 'extras'].includes(mv.sort), noB = b.v === -1 && ['sixes', 'bound', 'extras'].includes(mv.sort);
+    if (noA !== noB) return noA ? 1 : -1;
+    return (a.v - b.v) * dir || b.i - a.i;
+  });
+  return list.map((x) => x.m);
+}
+function renderMatchControls() {
+  const so = $('mSort'), fm = $('mFmt'), wn = $('mWin'), dt = $('mDetail');
+  so.innerHTML = SORT_OPTIONS.map(([k, l]) => `<option value="${k}">${l}</option>`).join(''); so.value = mv.sort;
+  const ovs = [...new Set(S.matchHistory.filter((m) => !m.isTest && m.maxOvers > 0).map((m) => m.maxOvers))].sort((a, b) => a - b);
+  fm.innerHTML = `<option value="all">All formats</option>${ovs.map((o) => `<option value="ov:${o}">${o} overs</option>`).join('')}<option value="test">Test matches</option><option value="so">Won in a super over</option>`;
+  if (![...fm.options].some((o) => o.value === mv.fmt)) mv.fmt = 'all'; fm.value = mv.fmt;
+  const names = allPlayers();
+  wn.innerHTML = `<option value="all">Any result</option>${names.map((n) => `<option value="p:${esc(n)}">${esc(n)} won</option>`).join('')}<option value="tie">Tied</option>`;
+  if (![...wn.options].some((o) => o.value === mv.win)) mv.win = 'all'; wn.value = mv.win;
+  dt.innerHTML = '<option value="all">All matches</option><option value="bb">Ball by ball only</option>'; dt.value = mv.detail;
+}
+
+/* ================= end of new block ================= */
+
+function renderOvers() { renderOversBase(); $('oversBody').insertAdjacentHTML('beforeend', liveCommentaryCard()); }
 function renderAll() {
   renderLive();
   if (activeTab === 'overs') renderOvers();
@@ -995,16 +1492,6 @@ function savePast() {
   S.matchHistory.push(m); S.matchHistory.sort((a, b) => sortKey(a) - sortKey(b));
   addPlayer(p1); addPlayer(p2);
   closeSheet('pastSheet'); commit(); toast('Match added');
-}
-function viewMatch(id) {
-  const m = S.matchHistory.find((x) => x.id === id); if (!m) return;
-  $('viewTitle').textContent = `${m.p1} vs ${m.p2}`;
-  const fmt = m.isTest ? 'Test match' : m.maxOvers > 0 ? `${m.maxOvers} overs` : 'Unlimited overs';
-  let mainN = 0;
-  $('viewBody').innerHTML = `<div class="card" style="text-align:center;background:var(--surface2)"><div style="font-weight:800">${esc(m.resultText)}</div><div class="sub">${fmt} · ${m.maxWickets} wickets</div></div>` +
-    (m.innings || []).map((i) => { const label = i.so ? 'Super over' : `${ord(++mainN)} innings`; return `<div class="row card" style="padding:12px 14px"><div><div class="sub" style="font-size:12px;font-weight:600">${label}</div><b>${esc(i.batting)}</b></div><div style="text-align:right" class="num"><div style="font-family:var(--display);font-weight:800;font-size:22px">${i.runs}/${i.wickets}</div><div class="sub" style="font-size:12px">${fmtOv(i.legalBalls)} ov</div></div></div>`; }).join('');
-  $('viewDelete').onclick = () => { closeSheet('viewSheet'); deleteMatch(id); };
-  openSheet('viewSheet');
 }
 async function deleteMatch(id) {
   if (!(await dialog({ title: 'Delete this match?', message: 'It will be removed from your history and stats on every device.', yes: 'Delete', danger: true }))) return;
@@ -1082,20 +1569,29 @@ const ACTIONS = {
   },
   savePast: () => savePast(),
   viewMatch: (a) => viewMatch(a),
+  mtab: (a) => { if (!vs) return; stopReplay(); vs.tab = a; renderMatchDetail(); document.querySelector('#viewSheet .sheet').scrollTop = 0; },
+  rp: (a) => rpGo(a),
+  rpSpeed: () => { if (!vs) return; vs.rp.fast = !vs.rp.fast; if (vs.rp.playing) startReplay(); updateReplayChrome(); },
+  cfilter: (a) => { if (!vs) return; if (a === 'rev') vs.rev = !vs.rev; else vs.filter = a; renderMatchDetail(); },
   deleteMatch: (a) => deleteMatch(a),
   removePlayer: (a) => removePlayer(a),
   reset: () => resetAll(),
   export: () => exportData(),
   openSheet: (a) => { if (a === 'syncSheet') renderSyncSheet(); openSheet(a); },
   closeSheet: (a) => closeSheet(a),
-  backdrop: (a, el, e) => { if (e.target === el) el.hidden = true; },
+  backdrop: (a, el, e) => { if (e.target === el) closeSheet(el.id); },
   connect: () => connectSync(), disconnect: () => disconnectSync(), copyLink: () => copyLink(), testSync: () => testSync(), syncNow: () => syncNow(true)
 };
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-act]'); if (!t) return;
   const fn = ACTIONS[t.dataset.act]; if (fn) fn(t.dataset.arg, t, e);
 });
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'replaySlider' && vs && vs.model) { const v = Number(e.target.value); stopReplay(); vs.rp.i = v; renderReplayView(); }
+});
 document.addEventListener('change', (e) => {
+  const mid = e.target.id;
+  if (mid === 'mSort' || mid === 'mFmt' || mid === 'mWin' || mid === 'mDetail') { mv[{ mSort: 'sort', mFmt: 'fmt', mWin: 'win', mDetail: 'detail' }[mid]] = e.target.value; renderHistory(); }
   if (e.target.id === 'statA' || e.target.id === 'statB') renderStats();
   if (e.target.id === 'pastTest' || e.target.id === 'pastOvers') renderPastRows();
   if (e.target.id === 'importFile' && e.target.files[0]) { importData(e.target.files[0]); e.target.value = ''; }
@@ -1118,7 +1614,7 @@ function mergeState(r) {
   const deleted = new Set([...(S.deletedIds || []), ...(r.deletedIds || [])]);
   const map = new Map();
   (r.matchHistory || []).forEach((m) => { if (!deleted.has(m.id)) map.set(m.id, m); });
-  S.matchHistory.forEach((m) => { if (!deleted.has(m.id)) map.set(m.id, m); });   // this device wins on the same id
+  S.matchHistory.forEach((m) => { if (deleted.has(m.id)) return; const o = map.get(m.id); map.set(m.id, o && ballTotal(o) > ballTotal(m) ? o : m); });   // same id: keep the copy with more ball-by-ball detail
   S.matchHistory = [...map.values()].sort((a, b) => sortKey(a) - sortKey(b));
   S.deletedIds = [...deleted];
   const names = new Set([...(S.savedPlayers || []), ...(r.savedPlayers || [])]);
@@ -1187,6 +1683,7 @@ async function fetchRemote() {
   try {
     const f = await gh(sync.token, `${base}/contents/${FILE}`);
     fileSha = f.sha;
+    if (!f.content || f.encoding === 'none') return await gh(sync.token, `${base}/contents/${FILE}`, { headers: { Accept: 'application/vnd.github.raw+json' } });
     try { return JSON.parse(fromB64(f.content)); }
     catch (e) { throw new Error(`${FILE} in the repo is not valid JSON. Delete that file in GitHub and sync again.`); }
   } catch (err) {
@@ -1322,6 +1819,13 @@ window.addEventListener('offline', () => { if (sync) setSync('offline'); });
     saveLocal();
   }
   if (!S.currentMatch) S.currentMatch = createMatch('Anant', 'Dedu', 2, 2, false);
+  // The match you finished most recently is still held in full as the current match. Older versions
+  // saved its history record without the balls, so copy the balls back in (once) and queue a sync.
+  const cm = S.currentMatch, rec = cm.status === 'finished' && S.matchHistory.find((x) => x.id === cm.id);
+  if (rec && ballTotal(cm) > ballTotal(rec)) {
+    rec.innings = JSON.parse(JSON.stringify(cm.innings)); rec.soStart = cm.soStart;
+    S.updatedAt = Date.now(); saveLocal(); scheduleCloud();
+  }
   switchTab('live');
   initCloud();
 })();
