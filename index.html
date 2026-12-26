@@ -446,6 +446,8 @@
     <div class="g2"><button class="btn" data-act="copyLink">Copy link</button><button class="btn primary" data-act="syncNow">Sync now</button></div>
     <p class="sub" style="font-size:12px">Open the link once on another device and it connects itself. The link contains your token, so treat it like a password.</p>
     <button class="btn block" data-act="testSync">Test connection</button>
+    <button class="btn block" data-act="recover">Recover ball-by-ball from sync history</button>
+    <p class="sub" style="font-size:12px">Older versions dropped the ball-by-ball detail when a match finished, but every sync saved a copy of the match you were on. This reads those saved copies and restores the detail for matches that still exist.</p>
     <button class="btn danger block" data-act="disconnect">Disconnect this device</button>
   </div>
 </div></div>
@@ -1580,7 +1582,7 @@ const ACTIONS = {
   openSheet: (a) => { if (a === 'syncSheet') renderSyncSheet(); openSheet(a); },
   closeSheet: (a) => closeSheet(a),
   backdrop: (a, el, e) => { if (e.target === el) closeSheet(el.id); },
-  connect: () => connectSync(), disconnect: () => disconnectSync(), copyLink: () => copyLink(), testSync: () => testSync(), syncNow: () => syncNow(true)
+  connect: () => connectSync(), disconnect: () => disconnectSync(), copyLink: () => copyLink(), testSync: () => testSync(), recover: () => recoverFromHistory(), syncNow: () => syncNow(true)
 };
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-act]'); if (!t) return;
@@ -1775,6 +1777,47 @@ async function testSync() {
   const d = $('syncDiag'); d.hidden = false; d.style.color = 'var(--mute)'; d.textContent = 'Testing…';
   try { await gh(sync.token, `/repos/${sync.owner}/${sync.repo}`); d.textContent = 'Connection works. GitHub accepted your token and can see the repo.'; }
   catch (e) { d.style.color = ''; d.textContent = await describeError(e); }
+}
+async function recoverFromHistory() {
+  if (!sync) return;
+  const d = $('syncDiag'); d.hidden = false; d.style.color = 'var(--mute)';
+  const base = `/repos/${sync.owner}/${sync.repo}`;
+  try {
+    let commits = [];
+    for (let page = 1; page <= 3; page++) {          // up to the 300 most recent saved versions
+      d.textContent = `Reading sync history… ${commits.length} versions found`;
+      const batch = await gh(sync.token, `${base}/commits?path=${encodeURIComponent(FILE)}&per_page=100&page=${page}`);
+      commits = commits.concat(batch);
+      if (batch.length < 100) break;
+    }
+    if (!commits.length) { d.textContent = 'There is no saved history in the repo yet.'; return; }
+    const best = new Map(); let done = 0; const queue = [...commits];
+    const worker = async () => {
+      while (queue.length) {
+        const c = queue.shift();
+        try {
+          const url = `${base}/contents/${FILE}?ref=${c.sha}`;
+          const f = await gh(sync.token, url);
+          const data = (!f.content || f.encoding === 'none') ? await gh(sync.token, url, { headers: { Accept: 'application/vnd.github.raw+json' } }) : JSON.parse(fromB64(f.content));
+          const cm = data && data.currentMatch;
+          if (cm && cm.status === 'finished' && ballTotal(cm) > 0) { const o = best.get(cm.id); if (!o || ballTotal(o) < ballTotal(cm)) best.set(cm.id, cm); }
+        } catch (e) { if (e.status === 401 || e.status === 403) throw e; }     // skip a version that cannot be read
+        done++; d.textContent = `Checking saved versions… ${done} of ${commits.length}`;
+      }
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    let restored = 0;
+    best.forEach((cm, id) => {
+      const rec = S.matchHistory.find((x) => x.id === id);
+      const same = rec && rec.innings.length === cm.innings.length && rec.innings.every((i, k) => i.runs === cm.innings[k].runs && i.wickets === cm.innings[k].wickets);
+      if (rec && same && ballTotal(rec) < ballTotal(cm)) { rec.innings = JSON.parse(JSON.stringify(cm.innings)); rec.soStart = cm.soStart; restored++; }
+    });
+    if (restored) { sanitize(); commit(); }
+    d.style.color = restored ? 'var(--grass)' : 'var(--mute)';
+    d.textContent = restored
+      ? `Restored the ball-by-ball detail for ${plural(restored, 'match', 'matches')}. They now show a ▶ on the Matches tab and will sync to your other devices.`
+      : `Checked ${commits.length} saved versions. No further ball-by-ball detail could be recovered. A match can only be restored if one of the saved versions caught it right after it finished.`;
+  } catch (e) { d.style.color = ''; d.textContent = await describeError(e); }
 }
 function disconnectSync() {
   sync = null; saveSyncCfg(); clearTimeout(pushTimer); setSync('local');
